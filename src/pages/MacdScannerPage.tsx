@@ -274,7 +274,7 @@ export function MacdScannerPage({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>
                 {scanning
-                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (10-stock batches) via FastAPI…`
+                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (10-stock batches; FYERS Prime throughput) via FastAPI…`
                   : `Completed ${progress.done} / ${progress.total} Nifty F&O stocks`}
                 {progress.failed > 0 && (
                   <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
