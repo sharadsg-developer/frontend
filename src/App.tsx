@@ -7,6 +7,7 @@ import { ConnectFyersGate } from './components/ConnectFyersGate';
 import { GeneralPage } from './pages/GeneralPage';
 import { IronCondorPage } from './pages/IronCondorPage';
 import { MacdScannerPage } from './pages/MacdScannerPage';
+import { VolumeProfilePage } from './pages/VolumeProfilePage';
 import { UpcomingStrategyPage } from './pages/UpcomingStrategyPage';
 import type {
   BotConfig,
@@ -317,6 +318,10 @@ export default function App() {
                 fastApiUrl={authState.fastApiUrl}
                 onOpenIronCondor={handleOpenIronCondorFromGeneral}
               />
+            )}
+
+            {activePage === 'volume-profile' && (
+              <VolumeProfilePage fastApiUrl={authState.fastApiUrl} />
             )}
 
             {activePage === 'bull-put' && (
