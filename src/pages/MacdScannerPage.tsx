@@ -111,7 +111,7 @@ export function MacdScannerPage({
         setResults(mapped);
         setProgress({
           done: Number(state.scanned ?? 0),
-          total: Number(state.total ?? NIFTY_FNO_220_SYMBOLS.length),
+          total: Number(state.total ?? 0),
           failed: Number(state.failed ?? 0),
         });
 
@@ -461,7 +461,7 @@ export function MacdScannerPage({
                     {scanning
                       ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
                       : progress.total === 0
-                      ? 'Click "Scan all NSE F&O" above to scan the FYERS F&O universe in 10-stock batches and display Uptrend stocks.'
+                      ? 'Click "Scan all NSE F&O" above to scan the FYERS F&O universe and display Uptrend stocks.'
                       : 'No stocks matched positive MACD on the last completed week and positive daily %K / %D.'}
                   </td>
                 </tr>
