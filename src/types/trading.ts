@@ -310,6 +310,8 @@ export interface MacdScannerResult {
   sessionVwapDate?: string | null;
   ema20?: number | null;
   ema50?: number | null;
+  priceVsVwap?: boolean | null;
+  emaTrendAligned?: boolean | null;
   macd: number;
   macdSignal: number;
   macdHist: number;
