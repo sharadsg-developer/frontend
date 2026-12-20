@@ -304,8 +304,8 @@ export interface MacdScannerConfig {
 
 export interface MacdScannerResult {
   symbol: string;
-  spotPrice: number;
-  changePct: number;
+  spotPrice: number | null;
+  changePct: number | null;
   macd: number;
   macdSignal: number;
   macdHist: number;
