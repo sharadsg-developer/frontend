@@ -90,8 +90,9 @@ export function MacdScannerPage({
           ].map(Number);
           if (!row.symbol || required.some((value) => !Number.isFinite(value))) return [];
           const [macd, macdSignal, stochK, stochD, bbwp, pvo] = required;
-          if (!['Early Expansion', 'Solid Expansion'].includes(String(row.bbwpZone))) return [];
-          if (!(bbwp >= 15 && bbwp <= 75 && pvo > 3)) return [];
+          if (!(macd > 0 && stochK <= 30 && stochD <= 35 && bbwp >= 10 && bbwp <= 85 && pvo > 0)) return [];
+          const relaxedConditions = Array.isArray(row.relaxedConditions) ? row.relaxedConditions.map(String) : [];
+          const matchType = row.matchType === 'strict' && relaxedConditions.length === 0 ? 'strict' : 'relaxed';
           const spot = row.spotPrice == null ? null : Number(row.spotPrice);
           const change = row.changePct == null ? null : Number(row.changePct);
           return [{
@@ -109,11 +110,11 @@ export function MacdScannerPage({
             bbwpZone: row.bbwpZone,
             pvo,
             pvoSignal: Number.isFinite(Number(row.pvoSignal)) ? Number(row.pvoSignal) : null,
-            matchType: 'strict',
-            relaxedConditions: [],
-            passedCount: 4,
+            matchType,
+            relaxedConditions,
+            passedCount: Number(row.passedCount ?? (4 - relaxedConditions.length)),
             totalConditions: 4,
-            score: 4,
+            score: Number(row.score ?? (4 - relaxedConditions.length)),
           }];
         });
         setResults(mapped);
@@ -202,10 +203,14 @@ export function MacdScannerPage({
       'BBWP (7,100,2.0)',
       'BBWP Zone',
       'PVO (12,26,9) %',
+      'Match Type',
+      'Relaxed Conditions',
       'Status',
     ];
     const rows = filteredResults.map((r) => {
-      const statusNotes = 'Weekly MACD > 0; Daily Stoch %K and %D <= 20; BBWP 15-75 expansion; PVO > +3%';
+      const statusNotes = r.matchType === 'strict'
+        ? 'All strict conditions passed'
+        : `Relaxed: ${r.relaxedConditions.join('; ')}`;
       return [
         r.symbol,
         r.spotPrice,
@@ -218,6 +223,8 @@ export function MacdScannerPage({
         r.bbwp,
         r.bbwpZone,
         r.pvo,
+        r.matchType,
+        `"${r.relaxedConditions.join('; ')}"`,
         `"${statusNotes}"`,
       ];
     });
@@ -413,7 +420,7 @@ export function MacdScannerPage({
           <div>
             <h2 className="text-base font-semibold text-slate-100">Weekly Uptrend / Daily Pullback Candidates</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Showing {filteredResults.length} of {results.length} F&amp;O stocks with Weekly MACD &gt; 0 and Daily Stochastic %K / %D ≤ 20
+              Showing {filteredResults.length} of {results.length} F&amp;O stocks · {results.filter((r) => r.matchType === 'strict').length} strict · {results.filter((r) => r.matchType === 'relaxed').length} relaxed
             </p>
           </div>
 
@@ -486,13 +493,14 @@ export function MacdScannerPage({
                     PVO % <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="py-2.5 px-4 font-medium">Momentum Status</th>
+                <th className="py-2.5 px-4 font-medium">Match Type</th>
+                <th className="py-2.5 px-4 font-medium">Relaxed Conditions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1F2A3C]/70">
               {filteredResults.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 px-4 text-center text-xs text-slate-500">
+                  <td colSpan={11} className="py-12 px-4 text-center text-xs text-slate-500">
                     {scanning
                       ? 'Evaluating completed weekly and daily candles… Pullback candidates will appear here.'
                       : progress.total === 0
@@ -544,7 +552,14 @@ export function MacdScannerPage({
                         +{row.pvo.toFixed(2)}%
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        <span className="text-emerald-400 font-medium">Weekly uptrend · Daily oversold · BBWP {row.bbwpZone} · PVO &gt; +3%</span>
+                        <span className={row.matchType === 'strict' ? 'text-emerald-400 font-semibold' : 'text-amber-300 font-semibold'}>
+                          {row.matchType === 'strict' ? 'Strict Match' : 'Relaxed Match'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-xs whitespace-nowrap">
+                        {row.relaxedConditions.length
+                          ? <span className="text-amber-300">{row.relaxedConditions.join(' · ')}</span>
+                          : <span className="text-slate-500">None — all strict conditions passed</span>}
                       </td>
                     </tr>
                   );
