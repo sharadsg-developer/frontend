@@ -106,7 +106,7 @@ export function MacdScannerPage({
           throw new Error(state.message || 'The backend scanner failed. Check the FastAPI terminal for details.');
         }
         if (state.status === 'completed') break;
-        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
       }
       setLastElapsedSec(Math.round(((performance.now() - startedAt) / 1000) * 10) / 10);
     } catch (err) {
@@ -274,7 +274,7 @@ export function MacdScannerPage({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>
                 {scanning
-                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks via FastAPI…`
+                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (10-stock batches) via FastAPI…`
                   : `Completed ${progress.done} / ${progress.total} Nifty F&O stocks`}
                 {progress.failed > 0 && (
                   <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
@@ -443,7 +443,7 @@ export function MacdScannerPage({
                     {scanning
                       ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
                       : progress.total === 0
-                      ? 'Click "Scan Nifty 220 F&O" above to scan all 220 F&O stocks and display Uptrend stocks.'
+                      ? 'Click "Scan Nifty 220 F&O" above to scan the FYERS F&O universe in 10-stock batches and display Uptrend stocks.'
                       : 'No stocks matched positive MACD on the last completed week and positive daily %K / %D.'}
                   </td>
                 </tr>
