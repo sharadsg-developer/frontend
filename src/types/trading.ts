@@ -306,6 +306,10 @@ export interface MacdScannerResult {
   symbol: string;
   spotPrice: number | null;
   changePct: number | null;
+  sessionVwap?: number | null;
+  sessionVwapDate?: string | null;
+  ema20?: number | null;
+  ema50?: number | null;
   macd: number;
   macdSignal: number;
   macdHist: number;
