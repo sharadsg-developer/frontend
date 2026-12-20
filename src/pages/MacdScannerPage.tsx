@@ -199,10 +199,13 @@ export function MacdScannerPage({
       'MACD Histogram',
       'Daily Stoch %K (14,3,3)',
       'Daily Stoch %D',
+      'BBWP (7,100,2.0)',
+      'BBWP Zone',
+      'PVO (12,26,9) %',
       'Status',
     ];
     const rows = filteredResults.map((r) => {
-      const statusNotes = 'Weekly MACD > 0; Daily Stoch %K and %D <= 20';
+      const statusNotes = 'Weekly MACD > 0; Daily Stoch %K and %D <= 20; BBWP 15-75 expansion; PVO > +3%';
       return [
         r.symbol,
         r.spotPrice,
@@ -212,6 +215,9 @@ export function MacdScannerPage({
         r.macdHist,
         r.stochK,
         r.stochD,
+        r.bbwp,
+        r.bbwpZone,
+        r.pvo,
         `"${statusNotes}"`,
       ];
     });
