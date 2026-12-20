@@ -301,7 +301,7 @@ export function MacdScannerPage({
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Scan all NSE F&amp;O</span>
+              <span>Scan Nifty 500 + F&amp;O</span>
             </button>
           )}
         </div>
@@ -354,8 +354,8 @@ export function MacdScannerPage({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>
                 {scanning
-                  ? `Scanning ${progress.done} / ${progress.total} FYERS NSE F&O stocks via FastAPI…`
-                  : `Completed ${progress.done} / ${progress.total} FYERS NSE F&O stocks`}
+                  ? `Scanning ${progress.done} / ${progress.total} Nifty 500 + F&O stocks via FYERS…`
+                  : `Completed ${progress.done} / ${progress.total} Nifty 500 + F&O stocks`}
                 {progress.failed > 0 && (
                   <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
                 )}
@@ -539,7 +539,7 @@ export function MacdScannerPage({
                     {scanning
                       ? 'Evaluating completed weekly and daily candles… Pullback candidates will appear here.'
                       : progress.total === 0
-                      ? 'Click "Scan all NSE F&O" above to find weekly uptrends with daily Stochastic oversold corrections.'
+                      ? 'Click "Scan Nifty 500 + F&O" above to find weekly uptrends with daily Stochastic oversold corrections.'
                       : 'No stocks currently meet both conditions: Weekly MACD > 0 and Daily Stochastic %K / %D <= 20.'}
                   </td>
                 </tr>
