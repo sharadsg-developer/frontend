@@ -19,7 +19,6 @@ import {
   YAxis,
 } from 'recharts';
 import { NIFTY_FNO_220_SYMBOLS } from '../data/nifty500Stocks';
-import { scanMacdStochasticsBatch } from '../services/fastApiClient';
 import type { DateConfig, MacdScannerResult } from '../types/trading';
 
 interface MacdScannerPageProps {
@@ -30,7 +29,6 @@ interface MacdScannerPageProps {
 
 type SortKey = 'macd' | 'macdSignal' | 'macdHist' | 'stochK' | 'stochD' | 'changePct';
 
-const BATCH_SIZE = 3;
 
 export function MacdScannerPage({
   dateConfig,
@@ -216,7 +214,7 @@ export function MacdScannerPage({
             MACD &amp; Stochastics Scanner
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Scans {NIFTY_FNO_220_SYMBOLS.length} Nifty F&amp;O stocks in batches of {BATCH_SIZE} · Weekly MACD (12, 26, 9) &gt; 0 &amp; Daily Stochastics (14, 3, 3) &gt; 0
+            Scans the FYERS NSE F&amp;O universe · Weekly MACD (12, 26, 9) &gt; 0 &amp; Daily Stochastics (14, 3, 3) &gt; 0
           </p>
         </div>
 
@@ -276,7 +274,7 @@ export function MacdScannerPage({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>
                 {scanning
-                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (batch size ${BATCH_SIZE}) via FastAPI…`
+                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks via FastAPI…`
                   : `Completed ${progress.done} / ${progress.total} Nifty F&O stocks`}
                 {progress.failed > 0 && (
                   <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
@@ -465,7 +463,7 @@ export function MacdScannerPage({
                         </button>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="text-slate-100">₹{row.spotPrice.toFixed(2)}</div>
+                        <div className="text-slate-100">₹{row.spotPrice > 0 ? row.spotPrice.toFixed(2) : '—'}</div>
                         <div className={`text-[11px] ${row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                           {row.changePct >= 0 ? '+' : ''}
                           {row.changePct.toFixed(2)}%
