@@ -18,7 +18,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { NIFTY_FNO_220_SYMBOLS } from '../data/nifty500Stocks';
 import type { DateConfig, MacdScannerResult } from '../types/trading';
 
 interface MacdScannerPageProps {
@@ -53,7 +52,7 @@ export function MacdScannerPage({
     setScanError(null);
     setResults([]);
     setLastElapsedSec(null);
-    setProgress({ done: 0, total: NIFTY_FNO_220_SYMBOLS.length, failed: 0 });
+    setProgress({ done: 0, total: 0, failed: 0 });
     const startedAt = performance.now();
 
     try {
@@ -80,21 +79,35 @@ export function MacdScannerPage({
       while (!cancelRef.current) {
         const state = await requestJson(`${baseUrl}/scanner/macd-stochastics`, { method: 'GET' });
         const rows = Array.isArray(state.results) ? state.results : [];
-        const mapped: MacdScannerResult[] = rows.map((row: any) => ({
-          symbol: String(row.symbol),
-          spotPrice: row.spotPrice == null ? null : Number(row.spotPrice),
-          changePct: row.changePct == null ? null : Number(row.changePct),
-          macd: Number(row.weeklyMacd ?? 0),
-          macdSignal: Number(row.weeklyMacdSignal ?? 0),
-          macdHist: Number((row.weeklyMacd ?? 0) - (row.weeklyMacdSignal ?? 0)),
-          stochK: Number(row.dailyStochK ?? 0),
-          stochD: Number(row.dailyStochD ?? 0),
-          matchType: 'strict',
-          relaxedConditions: [],
-          passedCount: 2,
-          totalConditions: 2,
-          score: 2,
-        }));
+        const mapped: MacdScannerResult[] = rows.flatMap((row: any) => {
+          const required = [
+            row.weeklyMacd,
+            row.weeklyMacdSignal,
+            row.dailyStochK,
+            row.dailyStochD,
+          ].map(Number);
+          if (!row.symbol || required.some((value) => !Number.isFinite(value))) return [];
+          const [macd, macdSignal, stochK, stochD] = required;
+          const spot = row.spotPrice == null ? null : Number(row.spotPrice);
+          const change = row.changePct == null ? null : Number(row.changePct);
+          return [{
+            symbol: String(row.symbol),
+            spotPrice: spot !== null && Number.isFinite(spot) && spot > 0 ? spot : null,
+            changePct: change !== null && Number.isFinite(change) ? change : null,
+            macd,
+            macdSignal,
+            macdHist: Number.isFinite(Number(row.weeklyMacdHistogram))
+              ? Number(row.weeklyMacdHistogram)
+              : macd - macdSignal,
+            stochK,
+            stochD,
+            matchType: 'strict',
+            relaxedConditions: [],
+            passedCount: 2,
+            totalConditions: 2,
+            score: 2,
+          }];
+        });
         setResults(mapped);
         setProgress({
           done: Number(state.scanned ?? 0),
@@ -147,7 +160,12 @@ export function MacdScannerPage({
     const q = searchTerm.trim().toUpperCase();
     const list = results.filter((r) => !q || r.symbol.includes(q));
     list.sort((a, b) => {
-      const diff = Number(a[sortKey]) - Number(b[sortKey]);
+      const av = Number(a[sortKey]);
+      const bv = Number(b[sortKey]);
+      if (!Number.isFinite(av) && !Number.isFinite(bv)) return a.symbol.localeCompare(b.symbol);
+      if (!Number.isFinite(av)) return 1;
+      if (!Number.isFinite(bv)) return -1;
+      const diff = av - bv;
       return sortAsc ? diff : -diff;
     });
     return list;
@@ -197,7 +215,7 @@ export function MacdScannerPage({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `uptrend_fno220_stocks_${dateConfig.tradingDate}.csv`;
+    link.download = `uptrend_fno_stocks_${dateConfig.tradingDate}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -235,7 +253,7 @@ export function MacdScannerPage({
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Scan Nifty 220 F&amp;O</span>
+              <span>Scan all NSE F&amp;O</span>
             </button>
           )}
         </div>
@@ -274,8 +292,8 @@ export function MacdScannerPage({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>
                 {scanning
-                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (10-stock batches; FYERS Prime throughput) via FastAPI…`
-                  : `Completed ${progress.done} / ${progress.total} Nifty F&O stocks`}
+                  ? `Scanning ${progress.done} / ${progress.total} FYERS NSE F&O stocks via FastAPI…`
+                  : `Completed ${progress.done} / ${progress.total} FYERS NSE F&O stocks`}
                 {progress.failed > 0 && (
                   <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
                 )}
@@ -309,7 +327,7 @@ export function MacdScannerPage({
             <div className="text-2xl font-semibold font-mono tabular-nums text-slate-100 mt-1">
               {progress.done}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">of {NIFTY_FNO_220_SYMBOLS.length} F&amp;O</div>
+            <div className="text-[11px] text-slate-500 mt-1">of {progress.total || '—'} F&amp;O</div>
           </div>
           <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
             <div className="text-[11px] text-slate-500">Uptrend Matches</div>
@@ -443,7 +461,7 @@ export function MacdScannerPage({
                     {scanning
                       ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
                       : progress.total === 0
-                      ? 'Click "Scan Nifty 220 F&O" above to scan the FYERS F&O universe in 10-stock batches and display Uptrend stocks.'
+                      ? 'Click "Scan all NSE F&O" above to scan the FYERS F&O universe in 10-stock batches and display Uptrend stocks.'
                       : 'No stocks matched positive MACD on the last completed week and positive daily %K / %D.'}
                   </td>
                 </tr>
