@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, Download, Play, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+
+type Profile = { poc: number | null; vah: number | null; val: number | null };
+type VolumeProfileRow = {
+  symbol: string; signal: string; price: number | null; hourDelta: number | null;
+  previousDay: Profile; previousWeek: Profile; previousMonth: Profile;
+  breaksThrough: string; sessionVwap: number | null; supertrend: string;
+  ema20?: number | null; ema50?: number | null; timeframe?: string;
+  volumeDelta1hPct: number | null; atr5: number | null; atr20: number | null;
+  bbwp: number | null; bbwpStatus: string; pvoPct: number | null;
+};
+type ScannerState = {
+  timeframe?: string; status: string; progressPct: number; scanned: number; total: number;
+  matched: number; failed: number; uptrend: VolumeProfileRow[]; downtrend: VolumeProfileRow[];
+  errors: { symbol: string; message: string }[]; message: string; profileMethod?: string;
+};
+
+const numberText = (value: number | null | undefined) =>
+  value == null || !Number.isFinite(Number(value))
+    ? '—'
+    : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeProfileRow[]; direction: 'up' | 'down' }) {
+  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA 20 / 50', 'Timeframe', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
+  const profileText = (p?: Profile) => p ? [p.poc, p.vah, p.val].map(numberText).join(' / ') : '—';
+  return (
+    <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
+      <div className="px-5 py-4 border-b border-[#1F2A3C] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+          {direction === 'up' ? <TrendingUp className="w-4 h-4 text-emerald-400" /> : <TrendingDown className="w-4 h-4 text-rose-400" />}
+          {title}
+        </div>
+        <span className="text-xs text-slate-400">{rows.length} stocks</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1800px] text-left text-xs">
+          <thead className="bg-[#090C12] text-slate-400"><tr>{headers.map(h => <th key={h} className="px-3 py-3 font-medium whitespace-nowrap">{h}</th>)}</tr></thead>
+          <tbody className="divide-y divide-[#1F2A3C]/70">
+            {rows.map((r, i) => <tr key={r.symbol} className="hover:bg-[#141B27]">
+              <td className="px-3 py-3 text-slate-500">{i + 1}</td>
+              <td className="px-3 py-3 font-semibold text-slate-100">{r.symbol}</td>
+              <td className="px-3 py-3 font-mono">{numberText(r.price)}</td>
+              <td className={`px-3 py-3 font-mono ${r.hourDelta == null ? 'text-slate-400' : r.hourDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{numberText(r.hourDelta)}</td>
+              <td className={`px-3 py-3 font-semibold ${direction === 'up' ? 'text-emerald-300' : 'text-rose-300'}`}>{r.signal}</td>
+              <td className="px-3 py-3 font-mono">{profileText(r.previousDay)}</td><td className="px-3 py-3 font-mono">{profileText(r.previousWeek)}</td><td className="px-3 py-3 font-mono">{profileText(r.previousMonth)}</td>
+              <td className="px-3 py-3">{r.breaksThrough || '—'}</td><td className="px-3 py-3 font-mono">{numberText(r.sessionVwap)}</td><td className="px-3 py-3">{r.supertrend || '—'}</td>
+              <td className="px-3 py-3 font-mono">{numberText(r.ema20)} / {numberText(r.ema50)}</td><td className="px-3 py-3">{r.timeframe || '—'}</td>
+              <td className="px-3 py-3 font-mono">{r.volumeDelta1hPct == null ? '—' : `${r.volumeDelta1hPct > 0 ? '+' : ''}${r.volumeDelta1hPct.toFixed(2)}%`}</td>
+              <td className="px-3 py-3 font-mono">{numberText(r.atr5)} / {numberText(r.atr20)}</td><td className="px-3 py-3">{numberText(r.bbwp)} · {r.bbwpStatus || '—'}</td><td className="px-3 py-3 font-mono">{numberText(r.pvoPct)}</td>
+            </tr>)}
+            {!rows.length && <tr><td colSpan={17} className="px-4 py-9 text-center text-slate-500">No matching stocks reported yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
+  const [data, setData] = useState<ScannerState | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const requestLock = useRef(false);
+  const base = fastApiUrl.trim().replace(/\/+$/, '');
+
+  const refresh = useCallback(async () => {
+    if (requestLock.current) return;
+    requestLock.current = true;
+    try {
+      const response = await fetch(`${base}/scanner/volume-profile`, { cache: 'no-store' });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Scanner status failed (${response.status})`);
+      setData(payload as ScannerState);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read Volume Profile scanner status.');
+    } finally {
+      requestLock.current = false;
+      setBusy(false);
+    }
+  }, [base]);
+
+  const start = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch(`${base}/scanner/volume-profile/start`, { method: 'POST' });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Scanner start failed (${response.status})`);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start scanner.');
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (data?.status === 'running' || !data) void refresh();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [refresh, data?.status]);
+
+  const exportCsv = () => {
+    const rows = [...(data?.uptrend ?? []), ...(data?.downtrend ?? [])];
+    if (!rows.length) return;
+    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA20','EMA50','Timeframe','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
+    const values = rows.map(r => [r.signal?.toLowerCase().includes('down') ? 'Downtrend' : 'Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]);
+    const csv = [headers.join(','), ...values.map(row => row.map(v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'volume_profile_scanner.csv'; anchor.click(); URL.revokeObjectURL(url);
+  };
+
+  const progress = data?.total ? Math.min(100, Math.round((data.scanned / data.total) * 100)) : 0;
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div><div className="flex items-center gap-2 text-xs uppercase tracking-wide text-blue-300"><Activity className="w-4 h-4" /> FYERS · Nifty 500 · {data?.timeframe ?? 'Auto timeframe'}</div><h1 className="text-xl font-semibold text-slate-100 mt-2">Volume Profile Scanner</h1><p className="text-xs text-slate-400 mt-1">Previous-day, previous-week and previous-month volume profile levels · ATR expansion · EMA 20/50 · Supertrend confirmation.</p></div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center gap-2 px-3 py-2 text-xs text-slate-200 bg-[#141B27] border border-[#1F2A3C] rounded-md disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />Refresh</button>
+          <button type="button" onClick={() => void start()} disabled={busy || data?.status === 'running'} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 disabled:opacity-50"><Play className="w-3.5 h-3.5" />{data?.status === 'running' ? 'Scanning…' : 'Run Scanner'}</button>
+          <button type="button" onClick={exportCsv} disabled={!data?.matched} className="inline-flex items-center gap-2 px-3 py-2 text-xs text-slate-200 bg-[#141B27] border border-[#1F2A3C] rounded-md disabled:opacity-40"><Download className="w-3.5 h-3.5" />Export CSV</button>
+        </div>
+      </div>
+      {error && <div className="rounded-md border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-300">{error}</div>}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {([['Scanned', `${data?.scanned ?? 0} / ${data?.total ?? 500}`], ['Matches', String(data?.matched ?? 0)], ['Data errors', String(data?.failed ?? 0)], ['Progress', `${progress}%`]] as const).map(([label, value]) => <div key={label} className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4"><div className="text-[11px] text-slate-500">{label}</div><div className="mt-1 text-xl font-semibold font-mono text-slate-100">{value}</div></div>)}
+      </section>
+      <div className="h-1.5 rounded-full bg-[#1A2233] overflow-hidden"><div className="h-full bg-blue-500 transition-all" style={{ width: `${progress}%` }} /></div>
+      <p className="text-xs text-slate-400">{data?.message ?? 'Waiting for FastAPI scanner status…'}</p>
+      <p className="text-[11px] text-amber-300">Live market uses 30-minute candles; off-market uses daily candles. Volume-at-price is estimated from OHLCV candle ranges, not tick-level trade data.</p>
+      <ProfileTable title="Uptrend · BUY candidates" rows={data?.uptrend ?? []} direction="up" />
+      <ProfileTable title="Downtrend · SELL candidates" rows={data?.downtrend ?? []} direction="down" />
+      {!!data?.errors?.length && <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4"><h2 className="text-xs font-semibold text-slate-100 mb-2">Recent FYERS data errors</h2><div className="max-h-40 overflow-auto space-y-1">{data.errors.map((item, index) => <p key={item.symbol + index} className="text-[11px] text-amber-300">{item.symbol}: {item.message}</p>)}</div></section>}
+    </div>
+  );
+}
