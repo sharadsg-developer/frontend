@@ -326,6 +326,8 @@ export interface MacdScannerResult {
 
 export interface MacdScannerBatchResponse {
   results: MacdScannerResult[];
+  downtrendResults?: MacdScannerResult[];
+  downtrendCount?: number;
   scanned: number;
   failed: number;
   strictCount: number;
