@@ -490,7 +490,9 @@ export function MacdScannerPage({
                 </th>
                 <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th>
-                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
+                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th><th className="py-2.5 px-3 font-medium text-right">Price &lt; VWAP?</th><th className="py-2.5 px-3 font-medium text-right">EMA20 &lt; EMA50?</th>
+                <th className="py-2.5 px-3 font-medium text-right">Price &gt; VWAP?</th>
+                <th className="py-2.5 px-3 font-medium text-right">EMA20 &gt; EMA50?</th>
                 <th className="py-2.5 px-3 font-medium text-right">
                   <button type="button" onClick={() => handleSort('macd')} className="inline-flex items-center gap-1 hover:text-slate-200">
                     Weekly MACD <ArrowUpDown className="w-3 h-3" />
@@ -533,7 +535,7 @@ export function MacdScannerPage({
             <tbody className="divide-y divide-[#1F2A3C]/70">
               {filteredResults.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 px-4 text-center text-xs text-slate-500">
+                  <td colSpan={16} className="py-12 px-4 text-center text-xs text-slate-500">
                     {scanning
                       ? 'Evaluating completed weekly and daily candles… Pullback candidates will appear here.'
                       : progress.total === 0
@@ -565,6 +567,8 @@ export function MacdScannerPage({
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300 whitespace-nowrap">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice > row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice > row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
                         +{row.macd.toFixed(2)}
                       </td>
@@ -622,13 +626,15 @@ export function MacdScannerPage({
               <th className="py-2.5 px-3 font-medium text-right">BBWP</th><th className="py-2.5 px-3 font-medium text-right">PVO %</th>
             </tr></thead>
             <tbody className="divide-y divide-[#1F2A3C]/70">
-              {downtrendResults.length === 0 ? <tr><td colSpan={11} className="py-8 px-4 text-center text-xs text-slate-500">{scanning ? 'Checking bearish-trend bounce conditions…' : progress.total === 0 ? 'Run the FYERS scan to identify downtrend bounce candidates.' : 'No stocks currently meet all four downtrend conditions.'}</td></tr> :
+              {downtrendResults.length === 0 ? <tr><td colSpan={13} className="py-8 px-4 text-center text-xs text-slate-500">{scanning ? 'Checking bearish-trend bounce conditions…' : progress.total === 0 ? 'Run the FYERS scan to identify downtrend bounce candidates.' : 'No stocks currently meet all four downtrend conditions.'}</td></tr> :
               downtrendResults.map((row) => <tr key={row.symbol} className="hover:bg-[#141B27]">
                 <td className="py-3 px-4 font-mono font-semibold text-blue-400"><button type="button" onClick={() => onOpenIronCondor(row.symbol)} className="hover:underline text-left">{row.symbol}</button></td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums"><div className="text-slate-100">₹{row.spotPrice != null ? row.spotPrice.toFixed(2) : '—'}</div><div className="text-[11px] text-red-400">{row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}</div></td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
+                <td className="py-3 px-3 text-right">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice < row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice < row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
+                <td className="py-3 px-3 text-right">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 < row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 < row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-red-400">{row.macd.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300">{row.macdSignal.toFixed(2)}</td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochK.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochD.toFixed(2)}</td>
                 <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.bbwp.toFixed(2)} <span className="text-[10px] text-slate-400">{row.bbwpZone}</span></td><td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400">+{row.pvo.toFixed(2)}%</td>
