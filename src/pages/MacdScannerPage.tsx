@@ -37,6 +37,7 @@ export function MacdScannerPage({
   const [scanning, setScanning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, failed: 0 });
   const [results, setResults] = useState<MacdScannerResult[]>([]);
+  const [downtrendResults, setDowntrendResults] = useState<MacdScannerResult[]>([]);
   const [scanError, setScanError] = useState<string | null>(null);
   const [lastElapsedSec, setLastElapsedSec] = useState<number | null>(null);
 
@@ -51,6 +52,7 @@ export function MacdScannerPage({
     setScanning(true);
     setScanError(null);
     setResults([]);
+    setDowntrendResults([]);
     setLastElapsedSec(null);
     setProgress({ done: 0, total: 0, failed: 0 });
     const startedAt = performance.now();
@@ -117,7 +119,24 @@ export function MacdScannerPage({
             score: Number(row.score ?? (4 - relaxedConditions.length)),
           }];
         });
+        const downRows = Array.isArray(state.downtrendResults) ? state.downtrendResults : [];
+        const mappedDown: MacdScannerResult[] = downRows.flatMap((row: any) => {
+          const values = [row.weeklyMacd, row.weeklyMacdSignal, row.dailyStochK, row.dailyStochD, row.bbwp, row.pvo].map(Number);
+          if (!row.symbol || values.some((v) => !Number.isFinite(v))) return [];
+          const [macd, macdSignal, stochK, stochD, bbwp, pvo] = values;
+          if (!(macd < 0 && stochK >= 80 && stochD >= 80 && bbwp >= 15 && bbwp <= 75 && pvo > 3)) return [];
+          const spot = row.spotPrice == null ? null : Number(row.spotPrice);
+          const change = row.changePct == null ? null : Number(row.changePct);
+          return [{
+            symbol: String(row.symbol), spotPrice: spot !== null && Number.isFinite(spot) && spot > 0 ? spot : null,
+            changePct: change !== null && Number.isFinite(change) ? change : null,
+            macd, macdSignal, macdHist: macd - macdSignal, stochK, stochD, bbwp,
+            bbwpZone: row.bbwpZone, pvo, pvoSignal: Number.isFinite(Number(row.pvoSignal)) ? Number(row.pvoSignal) : null,
+            matchType: 'strict' as const, relaxedConditions: [], passedCount: 4, totalConditions: 4, score: 4,
+          }];
+        });
         setResults(mapped);
+        setDowntrendResults(mappedDown);
         setProgress({
           done: Number(state.scanned ?? 0),
           total: Number(state.total ?? 0),
@@ -157,12 +176,13 @@ export function MacdScannerPage({
 
   const breakdownData = useMemo(
     () => [
-      { label: 'All four rules passed', value: results.length, color: '#3B82F6' },
+      { label: 'Uptrend pullbacks', value: results.length, color: '#3B82F6' },
+      { label: 'Downtrend bounces', value: downtrendResults.length, color: '#EF4444' },
       { label: 'MACD > Signal (info)', value: macdAboveSigCount, color: '#10B981' },
       { label: 'Stoch %K > %D (info)', value: stochAboveDCount, color: '#F59E0B' },
       { label: 'Both momentum improving', value: dualBullishCount, color: '#22C55E' },
     ],
-    [results.length, macdAboveSigCount, stochAboveDCount, dualBullishCount]
+    [results.length, downtrendResults.length, macdAboveSigCount, stochAboveDCount, dualBullishCount]
   );
 
   const filteredResults = useMemo(() => {
@@ -250,7 +270,7 @@ export function MacdScannerPage({
             MACD &amp; Stochastics Scanner
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Weekly uptrend + daily oversold pullback, BBWP expansion (15–75) and positive volume momentum (PVO &gt; +3%).
+            Weekly uptrend pullbacks and weekly downtrend daily-bounce candidates using MACD, Stochastics, BBWP and PVO.
           </p>
         </div>
 
@@ -565,6 +585,34 @@ export function MacdScannerPage({
                   );
                 })
               )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="bg-[#10151F] border border-red-500/30 rounded-lg overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#1F2A3C]">
+          <h2 className="text-base font-semibold text-slate-100">Weekly Downtrend / Daily Bounce Candidates</h2>
+          <p className="text-xs text-slate-400 mt-0.5">{downtrendResults.length} stocks · Weekly MACD &lt; 0 · Daily Stoch %K and %D ≥ 80 · BBWP 15–75 · PVO &gt; +3%</p>
+          <p className="text-[11px] text-amber-300 mt-1">Potential bearish-trend pullback/bounce candidates; not confirmed reversals.</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]"><tr>
+              <th className="py-2.5 px-4 font-medium">Symbol</th><th className="py-2.5 px-3 font-medium text-right">Spot / Chg</th>
+              <th className="py-2.5 px-3 font-medium text-right">Weekly MACD</th><th className="py-2.5 px-3 font-medium text-right">MACD Signal</th>
+              <th className="py-2.5 px-3 font-medium text-right">Daily Stoch %K</th><th className="py-2.5 px-3 font-medium text-right">Stoch %D</th>
+              <th className="py-2.5 px-3 font-medium text-right">BBWP</th><th className="py-2.5 px-3 font-medium text-right">PVO %</th>
+            </tr></thead>
+            <tbody className="divide-y divide-[#1F2A3C]/70">
+              {downtrendResults.length === 0 ? <tr><td colSpan={8} className="py-8 px-4 text-center text-xs text-slate-500">{scanning ? 'Checking bearish-trend bounce conditions…' : progress.total === 0 ? 'Run the FYERS scan to identify downtrend bounce candidates.' : 'No stocks currently meet all four downtrend conditions.'}</td></tr> :
+              downtrendResults.map((row) => <tr key={row.symbol} className="hover:bg-[#141B27]">
+                <td className="py-3 px-4 font-mono font-semibold text-blue-400"><button type="button" onClick={() => onOpenIronCondor(row.symbol)} className="hover:underline text-left">{row.symbol}</button></td>
+                <td className="py-3 px-3 text-right font-mono tabular-nums"><div className="text-slate-100">₹{row.spotPrice != null ? row.spotPrice.toFixed(2) : '—'}</div><div className="text-[11px] text-red-400">{row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}</div></td>
+                <td className="py-3 px-3 text-right font-mono tabular-nums text-red-400">{row.macd.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300">{row.macdSignal.toFixed(2)}</td>
+                <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochK.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochD.toFixed(2)}</td>
+                <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.bbwp.toFixed(2)} <span className="text-[10px] text-slate-400">{row.bbwpZone}</span></td><td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400">+{row.pvo.toFixed(2)}%</td>
+              </tr>)}
             </tbody>
           </table>
         </div>
