@@ -148,10 +148,10 @@ export function MacdScannerPage({
 
   const breakdownData = useMemo(
     () => [
-      { label: 'Uptrend (Both > 0)', value: results.length, color: '#3B82F6' },
-      { label: 'MACD > Signal', value: macdAboveSigCount, color: '#10B981' },
-      { label: 'Stoch %K > %D', value: stochAboveDCount, color: '#F59E0B' },
-      { label: 'Both Bullish Cross', value: dualBullishCount, color: '#22C55E' },
+      { label: 'Weekly uptrend + daily oversold', value: results.length, color: '#3B82F6' },
+      { label: 'MACD > Signal (info)', value: macdAboveSigCount, color: '#10B981' },
+      { label: 'Stoch %K > %D (info)', value: stochAboveDCount, color: '#F59E0B' },
+      { label: 'Both momentum improving', value: dualBullishCount, color: '#22C55E' },
     ],
     [results.length, macdAboveSigCount, stochAboveDCount, dualBullishCount]
   );
@@ -194,10 +194,7 @@ export function MacdScannerPage({
       'Status',
     ];
     const rows = filteredResults.map((r) => {
-      const statusNotes = [
-        r.macd > r.macdSignal ? 'MACD > Signal' : 'MACD > 0',
-        r.stochK > r.stochD ? 'Stoch %K > %D' : 'Stoch > 0',
-      ].join('; ');
+      const statusNotes = 'Weekly MACD > 0; Daily Stoch %K and %D <= 20';
       return [
         r.symbol,
         r.spotPrice,
@@ -232,7 +229,7 @@ export function MacdScannerPage({
             MACD &amp; Stochastics Scanner
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Scans the FYERS NSE F&amp;O universe · Weekly MACD (12, 26, 9) &gt; 0 on the last completed week &amp; Daily Stochastics (14, 3, 3) %K and %D &gt; 0
+            Scans FYERS NSE F&amp;O stocks for a weekly uptrend (MACD &gt; 0) with a daily pullback (Stochastic %K and %D ≤ 20).
           </p>
         </div>
 
@@ -266,10 +263,10 @@ export function MacdScannerPage({
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <div className="font-medium text-slate-100">
-                1. Weekly MACD (12, 26, 9) — Positive
+                1. Weekly MACD (12, 26, 9) — Uptrend
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                MACD line must be strictly above zero (&gt; 0) on the weekly time frame.
+                MACD line must be strictly above zero (&gt; 0) on the last completed weekly candle.
               </div>
             </div>
           </div>
@@ -278,10 +275,10 @@ export function MacdScannerPage({
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <div className="font-medium text-slate-100">
-                2. Daily Stochastics (14, 3, 3) — Positive
+                2. Daily Stochastics (14, 3, 3) — Oversold correction
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                Both %K and %D lines must be positive (&gt; 0) on the daily time frame.
+                Both %K and %D must be at or below 20 on the latest completed daily candle.
               </div>
             </div>
           </div>
@@ -330,11 +327,11 @@ export function MacdScannerPage({
             <div className="text-[11px] text-slate-500 mt-1">of {progress.total || '—'} F&amp;O</div>
           </div>
           <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
-            <div className="text-[11px] text-slate-500">Uptrend Matches</div>
+            <div className="text-[11px] text-slate-500">Pullback Candidates</div>
             <div className="text-2xl font-semibold font-mono tabular-nums text-blue-400 mt-1">
               {results.length}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">MACD &amp; Stoch &gt; 0</div>
+            <div className="text-[11px] text-slate-500 mt-1">Weekly uptrend + daily oversold</div>
           </div>
           <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
             <div className="text-[11px] text-slate-500">MACD &gt; Signal</div>
@@ -354,7 +351,7 @@ export function MacdScannerPage({
 
         <div className="lg:col-span-5 bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
           <div className="text-xs font-semibold text-slate-100 mb-2">
-            Uptrend Momentum Breakdown
+            Pullback Candidate Breakdown
           </div>
           <div className="h-[100px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -382,13 +379,13 @@ export function MacdScannerPage({
         </div>
       </section>
 
-      {/* Uptrend stocks Table */}
+      {/* Weekly uptrend / daily pullback candidates table */}
       <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
         <div className="px-5 py-4 border-b border-[#1F2A3C] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">Uptrend stocks</h2>
+            <h2 className="text-base font-semibold text-slate-100">Weekly Uptrend / Daily Pullback Candidates</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Showing {filteredResults.length} of {results.length} F&amp;O stocks with positive Weekly MACD (12,26,9) &amp; positive Daily Stochastics (14,3,3)
+              Showing {filteredResults.length} of {results.length} F&amp;O stocks with Weekly MACD &gt; 0 and Daily Stochastic %K / %D ≤ 20
             </p>
           </div>
 
@@ -459,10 +456,10 @@ export function MacdScannerPage({
                 <tr>
                   <td colSpan={8} className="py-12 px-4 text-center text-xs text-slate-500">
                     {scanning
-                      ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
+                      ? 'Evaluating completed weekly and daily candles… Pullback candidates will appear here.'
                       : progress.total === 0
-                      ? 'Click "Scan all NSE F&O" above to scan the FYERS F&O universe and display Uptrend stocks.'
-                      : 'No stocks matched positive MACD on the last completed week and positive daily %K / %D.'}
+                      ? 'Click "Scan all NSE F&O" above to find weekly uptrends with daily Stochastic oversold corrections.'
+                      : 'No stocks currently meet both conditions: Weekly MACD > 0 and Daily Stochastic %K / %D <= 20.'}
                   </td>
                 </tr>
               ) : (
@@ -504,9 +501,9 @@ export function MacdScannerPage({
                       </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
                         <span className={macdBull && stochBull ? 'text-emerald-400 font-medium' : 'text-slate-300'}>
-                          {macdBull ? 'MACD > Signal' : 'MACD > 0'}
+                          Weekly uptrend
                           <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
-                          {stochBull ? 'Stoch %K > %D' : 'Stoch > 0'}
+                          Daily oversold pullback
                         </span>
                       </td>
                     </tr>
