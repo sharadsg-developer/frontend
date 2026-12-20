@@ -26,7 +26,7 @@ interface MacdScannerPageProps {
   onOpenIronCondor: (symbol: string) => void;
 }
 
-type SortKey = 'macd' | 'macdSignal' | 'macdHist' | 'stochK' | 'stochD' | 'changePct';
+type SortKey = 'macd' | 'macdSignal' | 'macdHist' | 'stochK' | 'stochD' | 'bbwp' | 'pvo' | 'changePct';
 
 
 export function MacdScannerPage({
@@ -85,9 +85,13 @@ export function MacdScannerPage({
             row.weeklyMacdSignal,
             row.dailyStochK,
             row.dailyStochD,
+            row.bbwp,
+            row.pvo,
           ].map(Number);
           if (!row.symbol || required.some((value) => !Number.isFinite(value))) return [];
-          const [macd, macdSignal, stochK, stochD] = required;
+          const [macd, macdSignal, stochK, stochD, bbwp, pvo] = required;
+          if (!['Early Expansion', 'Solid Expansion'].includes(String(row.bbwpZone))) return [];
+          if (!(bbwp >= 15 && bbwp <= 75 && pvo > 3)) return [];
           const spot = row.spotPrice == null ? null : Number(row.spotPrice);
           const change = row.changePct == null ? null : Number(row.changePct);
           return [{
@@ -101,11 +105,15 @@ export function MacdScannerPage({
               : macd - macdSignal,
             stochK,
             stochD,
+            bbwp,
+            bbwpZone: row.bbwpZone,
+            pvo,
+            pvoSignal: Number.isFinite(Number(row.pvoSignal)) ? Number(row.pvoSignal) : null,
             matchType: 'strict',
             relaxedConditions: [],
-            passedCount: 2,
-            totalConditions: 2,
-            score: 2,
+            passedCount: 4,
+            totalConditions: 4,
+            score: 4,
           }];
         });
         setResults(mapped);
@@ -148,7 +156,7 @@ export function MacdScannerPage({
 
   const breakdownData = useMemo(
     () => [
-      { label: 'Weekly uptrend + daily oversold', value: results.length, color: '#3B82F6' },
+      { label: 'All four rules passed', value: results.length, color: '#3B82F6' },
       { label: 'MACD > Signal (info)', value: macdAboveSigCount, color: '#10B981' },
       { label: 'Stoch %K > %D (info)', value: stochAboveDCount, color: '#F59E0B' },
       { label: 'Both momentum improving', value: dualBullishCount, color: '#22C55E' },
@@ -229,7 +237,7 @@ export function MacdScannerPage({
             MACD &amp; Stochastics Scanner
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Scans FYERS NSE F&amp;O stocks for a weekly uptrend (MACD &gt; 0) with a daily pullback (Stochastic %K and %D ≤ 20).
+            Weekly uptrend + daily oversold pullback, BBWP expansion (15–75) and positive volume momentum (PVO &gt; +3%).
           </p>
         </div>
 
@@ -280,6 +288,20 @@ export function MacdScannerPage({
               <div className="text-[11px] text-slate-400 mt-0.5">
                 Both %K and %D must be at or below 20 on the latest completed daily candle.
               </div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5 p-3 bg-[#090C12] border border-[#1F2A3C] rounded-md">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <div className="font-medium text-slate-100">3. Daily BBWP (7, 100, 2.0) — Expansion</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Early Expansion: 15–35 percentile; Solid Expansion: above 35 through 75.</div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5 p-3 bg-[#090C12] border border-[#1F2A3C] rounded-md">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <div className="font-medium text-slate-100">4. Daily PVO (12, 26, 9) — Volume interest</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">PVO line must be strictly greater than +3%.</div>
             </div>
           </div>
         </div>
@@ -448,13 +470,23 @@ export function MacdScannerPage({
                     Stoch %D <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('bbwp')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    BBWP <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('pvo')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    PVO % <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
                 <th className="py-2.5 px-4 font-medium">Momentum Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1F2A3C]/70">
               {filteredResults.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 px-4 text-center text-xs text-slate-500">
+                  <td colSpan={10} className="py-12 px-4 text-center text-xs text-slate-500">
                     {scanning
                       ? 'Evaluating completed weekly and daily candles… Pullback candidates will appear here.'
                       : progress.total === 0
@@ -499,12 +531,14 @@ export function MacdScannerPage({
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">
                         {row.stochD.toFixed(2)}
                       </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">
+                        {row.bbwp.toFixed(2)} <span className="text-[10px] text-slate-400">{row.bbwpZone}</span>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
+                        +{row.pvo.toFixed(2)}%
+                      </td>
                       <td className="py-3 px-4 text-xs whitespace-nowrap">
-                        <span className={macdBull && stochBull ? 'text-emerald-400 font-medium' : 'text-slate-300'}>
-                          Weekly uptrend
-                          <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
-                          Daily oversold pullback
-                        </span>
+                        <span className="text-emerald-400 font-medium">Weekly uptrend · Daily oversold · BBWP {row.bbwpZone} · PVO &gt; +3%</span>
                       </td>
                     </tr>
                   );
