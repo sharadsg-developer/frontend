@@ -1,0 +1,6 @@
+{
+  "name": "AI Trading Bot",
+  "description": "Algorithmic options trading dashboard connected to FastAPI and Fyers API with an AI Condition Evaluation Engine for Iron Condor and multi-leg strategies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

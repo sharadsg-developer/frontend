@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-canvas: #090C12;
+  --color-surface: #10151F;
+  --color-surface-hover: #161D2B;
+  --color-border-hairline: #1F2A3C;
+  --color-accent: #3B82F6;
+  --color-accent-hover: #2563EB;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: #090C12;
+    color: #F1F5F9;
+  }
+
+  /* Tabular figures across all numeric data */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #090C12;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1F2A3C;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
+
+/* Smooth ticker tape animation */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-scroll 48s linear infinite;
+}
+
+.ticker-track:hover,
+.ticker-paused {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}

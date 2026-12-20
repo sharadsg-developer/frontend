@@ -1,0 +1,516 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpDown,
+  CheckCircle2,
+  Download,
+  Play,
+  Search,
+  ShieldAlert,
+  Square,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { NIFTY_FNO_220_SYMBOLS } from '../data/nifty500Stocks';
+import { scanMacdStochasticsBatch } from '../services/fastApiClient';
+import type { DateConfig, MacdScannerResult } from '../types/trading';
+
+interface MacdScannerPageProps {
+  dateConfig: DateConfig;
+  fastApiUrl: string;
+  onOpenIronCondor: (symbol: string) => void;
+}
+
+type SortKey = 'macd' | 'macdSignal' | 'macdHist' | 'stochK' | 'stochD' | 'changePct';
+
+const BATCH_SIZE = 3;
+
+export function MacdScannerPage({
+  dateConfig,
+  fastApiUrl,
+  onOpenIronCondor,
+}: MacdScannerPageProps) {
+  const [scanning, setScanning] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0, failed: 0 });
+  const [results, setResults] = useState<MacdScannerResult[]>([]);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [lastElapsedSec, setLastElapsedSec] = useState<number | null>(null);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('macd');
+  const [sortAsc, setSortAsc] = useState(false);
+
+  const cancelRef = useRef(false);
+
+  const handleStartScan = async () => {
+    cancelRef.current = false;
+    setScanning(true);
+    setScanError(null);
+    setResults([]);
+    setLastElapsedSec(null);
+    setProgress({ done: 0, total: NIFTY_FNO_220_SYMBOLS.length, failed: 0 });
+
+    const startedAt = performance.now();
+    const collectedMap = new Map<string, MacdScannerResult>();
+    let totalFailed = 0;
+
+    try {
+      for (let i = 0; i < NIFTY_FNO_220_SYMBOLS.length; i += BATCH_SIZE) {
+        if (cancelRef.current) break;
+        const chunk = NIFTY_FNO_220_SYMBOLS.slice(i, i + BATCH_SIZE);
+
+        try {
+          const batchRes = await scanMacdStochasticsBatch(
+            fastApiUrl,
+            chunk,
+            dateConfig.tradingDate,
+            {
+              macdMin: 0,
+              macdSignalMin: 0,
+              stochMax: 100,
+              includeRelaxed: true,
+              maxRelaxed: 6,
+            }
+          );
+
+          totalFailed += batchRes.failed;
+          for (const item of batchRes.results) {
+            // Strictly enforce the two Uptrend criteria client-side as well:
+            // 1. Weekly MACD (12, 26, 9) > 0
+            // 2. Daily Stochastics (14, 3, 3) > 0
+            if (item.macd > 0 && item.stochK > 0) {
+              collectedMap.set(item.symbol, item);
+            }
+          }
+
+          const merged = Array.from(collectedMap.values()).sort((a, b) => {
+            const aStrong = a.macd > a.macdSignal && a.stochK > a.stochD ? 1 : 0;
+            const bStrong = b.macd > b.macdSignal && b.stochK > b.stochD ? 1 : 0;
+            if (bStrong !== aStrong) return bStrong - aStrong;
+            return b.macd - a.macd;
+          });
+          setResults(merged);
+        } catch (batchErr) {
+          const msg = batchErr instanceof Error ? batchErr.message : '';
+          if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
+            throw batchErr;
+          }
+          totalFailed += chunk.length;
+        }
+
+        setProgress({
+          done: Math.min(i + chunk.length, NIFTY_FNO_220_SYMBOLS.length),
+          total: NIFTY_FNO_220_SYMBOLS.length,
+          failed: totalFailed,
+        });
+
+        if (i + BATCH_SIZE < NIFTY_FNO_220_SYMBOLS.length && !cancelRef.current) {
+          await new Promise((resolve) => window.setTimeout(resolve, 120));
+        }
+      }
+      setLastElapsedSec(Math.round(((performance.now() - startedAt) / 1000) * 10) / 10);
+    } catch (err) {
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : 'Scanner request failed. Ensure FastAPI backend is running.'
+      );
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleStopScan = () => {
+    cancelRef.current = true;
+  };
+
+  const macdAboveSigCount = useMemo(
+    () => results.filter((r) => r.macd > r.macdSignal).length,
+    [results]
+  );
+  const stochAboveDCount = useMemo(
+    () => results.filter((r) => r.stochK > r.stochD).length,
+    [results]
+  );
+  const dualBullishCount = useMemo(
+    () => results.filter((r) => r.macd > r.macdSignal && r.stochK > r.stochD).length,
+    [results]
+  );
+
+  const breakdownData = useMemo(
+    () => [
+      { label: 'Uptrend (Both > 0)', value: results.length, color: '#3B82F6' },
+      { label: 'MACD > Signal', value: macdAboveSigCount, color: '#10B981' },
+      { label: 'Stoch %K > %D', value: stochAboveDCount, color: '#F59E0B' },
+      { label: 'Both Bullish Cross', value: dualBullishCount, color: '#22C55E' },
+    ],
+    [results.length, macdAboveSigCount, stochAboveDCount, dualBullishCount]
+  );
+
+  const filteredResults = useMemo(() => {
+    const q = searchTerm.trim().toUpperCase();
+    const list = results.filter((r) => !q || r.symbol.includes(q));
+    list.sort((a, b) => {
+      const diff = Number(a[sortKey]) - Number(b[sortKey]);
+      return sortAsc ? diff : -diff;
+    });
+    return list;
+  }, [results, searchTerm, sortKey, sortAsc]);
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortKey(key);
+      setSortAsc(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    if (!filteredResults.length) return;
+    const headers = [
+      'Symbol',
+      'Spot',
+      'Change %',
+      'Weekly MACD (12,26,9)',
+      'MACD Signal',
+      'MACD Histogram',
+      'Daily Stoch %K (14,3,3)',
+      'Daily Stoch %D',
+      'Status',
+    ];
+    const rows = filteredResults.map((r) => {
+      const statusNotes = [
+        r.macd > r.macdSignal ? 'MACD > Signal' : 'MACD > 0',
+        r.stochK > r.stochD ? 'Stoch %K > %D' : 'Stoch > 0',
+      ].join('; ');
+      return [
+        r.symbol,
+        r.spotPrice,
+        r.changePct,
+        r.macd,
+        r.macdSignal,
+        r.macdHist,
+        r.stochK,
+        r.stochD,
+        `"${statusNotes}"`,
+      ];
+    });
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `uptrend_fno220_stocks_${dateConfig.tradingDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const progressPct =
+    progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Page Title & Primary Scan Action */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-100">
+            MACD &amp; Stochastics Scanner
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            Scans {NIFTY_FNO_220_SYMBOLS.length} Nifty F&amp;O stocks in batches of {BATCH_SIZE} · Weekly MACD (12, 26, 9) &gt; 0 &amp; Daily Stochastics (14, 3, 3) &gt; 0
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {scanning ? (
+            <button
+              type="button"
+              onClick={handleStopScan}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-red-600 rounded-md hover:bg-red-500 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Square className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Stop Scan</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStartScan}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Scan Nifty 220 F&amp;O</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Active Uptrend Criteria Strip */}
+      <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="flex items-start gap-2.5 p-3 bg-[#090C12] border border-[#1F2A3C] rounded-md">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <div className="font-medium text-slate-100">
+                1. Weekly MACD (12, 26, 9) — Positive
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                MACD line must be strictly above zero (&gt; 0) on the weekly time frame.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5 p-3 bg-[#090C12] border border-[#1F2A3C] rounded-md">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <div className="font-medium text-slate-100">
+                2. Daily Stochastics (14, 3, 3) — Positive
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                Stochastics %K line must be positive (&gt; 0) on the daily time frame.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {(scanning || progress.total > 0) && (
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span>
+                {scanning
+                  ? `Scanning ${progress.done} / ${progress.total} Nifty F&O stocks (batch size ${BATCH_SIZE}) via FastAPI…`
+                  : `Completed ${progress.done} / ${progress.total} Nifty F&O stocks`}
+                {progress.failed > 0 && (
+                  <span className="ml-2 text-amber-300">({progress.failed} unavailable/skipped)</span>
+                )}
+              </span>
+              <span className="font-mono tabular-nums text-slate-300">
+                {progressPct}%{lastElapsedSec !== null && !scanning ? ` · ${lastElapsedSec}s` : ''}
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-[#090C12] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-blue-500 transition-all duration-200"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {scanError && (
+        <div className="bg-[#10151F] border border-red-500/40 rounded-lg p-4 text-xs text-red-300 flex items-start gap-2.5">
+          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{scanError}</span>
+        </div>
+      )}
+
+      {/* Summary KPIs + Momentum Breakdown Chart */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+            <div className="text-[11px] text-slate-500">Scanned</div>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-slate-100 mt-1">
+              {progress.done}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">of {NIFTY_FNO_220_SYMBOLS.length} F&amp;O</div>
+          </div>
+          <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+            <div className="text-[11px] text-slate-500">Uptrend Matches</div>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-blue-400 mt-1">
+              {results.length}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">MACD &amp; Stoch &gt; 0</div>
+          </div>
+          <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+            <div className="text-[11px] text-slate-500">MACD &gt; Signal</div>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-emerald-400 mt-1">
+              {macdAboveSigCount}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">Weekly bullish</div>
+          </div>
+          <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+            <div className="text-[11px] text-slate-500">Stoch %K &gt; %D</div>
+            <div className="text-2xl font-semibold font-mono tabular-nums text-amber-300 mt-1">
+              {stochAboveDCount}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">Daily rising</div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+          <div className="text-xs font-semibold text-slate-100 mb-2">
+            Uptrend Momentum Breakdown
+          </div>
+          <div className="h-[100px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={breakdownData} margin={{ top: 4, right: 8, left: -24, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1F2A3C" vertical={false} />
+                <XAxis dataKey="label" stroke="#64748B" fontSize={10} tickLine={false} />
+                <YAxis stroke="#64748B" fontSize={10} tickLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0B0F17',
+                    borderColor: '#1F2A3C',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    color: '#F1F5F9',
+                  }}
+                />
+                <Bar dataKey="value" name="Stocks" radius={[3, 3, 0, 0]}>
+                  {breakdownData.map((d) => (
+                    <Cell key={d.label} fill={d.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      {/* Uptrend stocks Table */}
+      <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#1F2A3C] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">Uptrend stocks</h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Showing {filteredResults.length} of {results.length} F&amp;O stocks with positive Weekly MACD (12,26,9) &amp; positive Daily Stochastics (14,3,3)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filter symbol..."
+                className="bg-[#090C12] border border-[#1F2A3C] rounded-md pl-8 pr-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-blue-500 w-44"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={!filteredResults.length}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-[#141B27] border border-[#1F2A3C] rounded-md hover:bg-[#1C2536] transition-colors disabled:opacity-40 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]">
+              <tr>
+                <th className="py-2.5 px-4 font-medium">Symbol</th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('changePct')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    Spot / Chg <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('macd')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    Weekly MACD <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('macdSignal')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    MACD Signal <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('macdHist')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    Histogram <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('stochK')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    Daily Stoch %K <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 font-medium text-right">
+                  <button type="button" onClick={() => handleSort('stochD')} className="inline-flex items-center gap-1 hover:text-slate-200">
+                    Stoch %D <ArrowUpDown className="w-3 h-3" />
+                  </button>
+                </th>
+                <th className="py-2.5 px-4 font-medium">Momentum Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1F2A3C]/70">
+              {filteredResults.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-12 px-4 text-center text-xs text-slate-500">
+                    {scanning
+                      ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
+                      : progress.total === 0
+                      ? 'Click "Scan Nifty 220 F&O" above to scan all 220 F&O stocks and display Uptrend stocks.'
+                      : 'No stocks matched positive Weekly MACD and positive Daily Stochastics.'}
+                  </td>
+                </tr>
+              ) : (
+                filteredResults.map((row) => {
+                  const macdBull = row.macd > row.macdSignal;
+                  const stochBull = row.stochK > row.stochD;
+                  return (
+                    <tr key={row.symbol} className="hover:bg-[#141B27]">
+                      <td className="py-3 px-4 font-mono font-semibold text-blue-400">
+                        <button
+                          type="button"
+                          onClick={() => onOpenIronCondor(row.symbol)}
+                          className="hover:underline text-left"
+                        >
+                          {row.symbol}
+                        </button>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-slate-100">₹{row.spotPrice.toFixed(2)}</div>
+                        <div className={`text-[11px] ${row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                          {row.changePct >= 0 ? '+' : ''}
+                          {row.changePct.toFixed(2)}%
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
+                        +{row.macd.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">
+                        {row.macdSignal.toFixed(2)}
+                      </td>
+                      <td className={`py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.macdHist >= 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                        {row.macdHist >= 0 ? '+' : ''}
+                        {row.macdHist.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
+                        {row.stochK.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">
+                        {row.stochD.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-xs whitespace-nowrap">
+                        <span className={macdBull && stochBull ? 'text-emerald-400 font-medium' : 'text-slate-300'}>
+                          {macdBull ? 'MACD > Signal' : 'MACD > 0'}
+                          <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
+                          {stochBull ? 'Stoch %K > %D' : 'Stoch > 0'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
