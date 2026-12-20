@@ -490,7 +490,7 @@ export function MacdScannerPage({
                 </th>
                 <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th>
-                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th><th className="py-2.5 px-3 font-medium text-right">Price &lt; VWAP?</th><th className="py-2.5 px-3 font-medium text-right">EMA20 &lt; EMA50?</th>
+                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
                 <th className="py-2.5 px-3 font-medium text-right">Price &gt; VWAP?</th>
                 <th className="py-2.5 px-3 font-medium text-right">EMA20 &gt; EMA50?</th>
                 <th className="py-2.5 px-3 font-medium text-right">
@@ -569,6 +569,7 @@ export function MacdScannerPage({
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
                       <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice > row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice > row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
                       <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
                         +{row.macd.toFixed(2)}
                       </td>
@@ -618,31 +619,54 @@ export function MacdScannerPage({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]"><tr>
-              <th className="py-2.5 px-4 font-medium">Symbol</th><th className="py-2.5 px-3 font-medium text-right">Spot / Chg</th>
-              <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th><th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th><th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
-              <th className="py-2.5 px-3 font-medium text-right">Weekly MACD</th><th className="py-2.5 px-3 font-medium text-right">MACD Signal</th>
-              <th className="py-2.5 px-3 font-medium text-right">Daily Stoch %K</th><th className="py-2.5 px-3 font-medium text-right">Stoch %D</th>
-              <th className="py-2.5 px-3 font-medium text-right">BBWP</th><th className="py-2.5 px-3 font-medium text-right">PVO %</th>
-            </tr></thead>
+            <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]">
+              <tr>
+                <th className="py-2.5 px-4 font-medium">Symbol</th>
+                <th className="py-2.5 px-3 font-medium text-right">Spot / Chg</th>
+                <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th>
+                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th>
+                <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
+                <th className="py-2.5 px-3 font-medium text-right">Price &lt; VWAP?</th>
+                <th className="py-2.5 px-3 font-medium text-right">EMA20 &lt; EMA50?</th>
+                <th className="py-2.5 px-3 font-medium text-right">Weekly MACD</th>
+                <th className="py-2.5 px-3 font-medium text-right">MACD Signal</th>
+                <th className="py-2.5 px-3 font-medium text-right">Histogram</th>
+                <th className="py-2.5 px-3 font-medium text-right">Daily Stoch %K</th>
+                <th className="py-2.5 px-3 font-medium text-right">Stoch %D</th>
+                <th className="py-2.5 px-3 font-medium text-right">BBWP</th>
+                <th className="py-2.5 px-3 font-medium text-right">PVO %</th>
+                <th className="py-2.5 px-4 font-medium">Match Type</th>
+                <th className="py-2.5 px-4 font-medium">Relaxed Conditions</th>
+              </tr>
+            </thead>
             <tbody className="divide-y divide-[#1F2A3C]/70">
-              {downtrendResults.length === 0 ? <tr><td colSpan={13} className="py-8 px-4 text-center text-xs text-slate-500">{scanning ? 'Checking bearish-trend bounce conditions…' : progress.total === 0 ? 'Run the FYERS scan to identify downtrend bounce candidates.' : 'No stocks currently meet all four downtrend conditions.'}</td></tr> :
-              downtrendResults.map((row) => <tr key={row.symbol} className="hover:bg-[#141B27]">
-                <td className="py-3 px-4 font-mono font-semibold text-blue-400"><button type="button" onClick={() => onOpenIronCondor(row.symbol)} className="hover:underline text-left">{row.symbol}</button></td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums"><div className="text-slate-100">₹{row.spotPrice != null ? row.spotPrice.toFixed(2) : '—'}</div><div className="text-[11px] text-red-400">{row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}</div></td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
-                <td className="py-3 px-3 text-right">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice < row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice < row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
-                <td className="py-3 px-3 text-right">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 < row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 < row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-red-400">{row.macd.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300">{row.macdSignal.toFixed(2)}</td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochK.toFixed(2)}</td><td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.stochD.toFixed(2)}</td>
-                <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300">{row.bbwp.toFixed(2)} <span className="text-[10px] text-slate-400">{row.bbwpZone}</span></td><td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400">+{row.pvo.toFixed(2)}%</td>
-              </tr>)}
+              {downtrendResults.length === 0 ? (
+                <tr><td colSpan={16} className="py-8 px-4 text-center text-xs text-slate-500">{scanning ? 'Checking bearish-trend bounce conditions…' : progress.total === 0 ? 'Run the FYERS scan to identify downtrend bounce candidates.' : 'No stocks currently meet all four downtrend conditions.'}</td></tr>
+              ) : downtrendResults.map((row) => (
+                <tr key={row.symbol} className="hover:bg-[#141B27]">
+                  <td className="py-3 px-4 font-mono font-semibold text-blue-400"><button type="button" onClick={() => onOpenIronCondor(row.symbol)} className="hover:underline text-left">{row.symbol}</button></td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap"><div className="text-slate-100">₹{row.spotPrice != null ? row.spotPrice.toFixed(2) : '—'}</div><div className={`text-[11px] ${row.changePct == null ? 'text-slate-500' : row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}</div></td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300 whitespace-nowrap">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
+                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice < row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice < row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
+                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 < row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 < row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-red-400 whitespace-nowrap">{row.macd.toFixed(2)}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">{row.macdSignal.toFixed(2)}</td>
+                  <td className={`py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.macdHist >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{row.macdHist >= 0 ? '+' : ''}{row.macdHist.toFixed(2)}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">{row.stochK.toFixed(2)}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">{row.stochD.toFixed(2)}</td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-amber-300 whitespace-nowrap">{row.bbwp.toFixed(2)} <span className="text-[10px] text-slate-400">{row.bbwpZone}</span></td>
+                  <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">+{row.pvo.toFixed(2)}%</td>
+                  <td className="py-3 px-4 text-xs whitespace-nowrap"><span className="text-emerald-400 font-semibold">Strict Match</span></td>
+                  <td className="py-3 px-4 text-xs whitespace-nowrap"><span className="text-slate-500">None — all strict conditions passed</span></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </section>
+
     </div>
   );
 }
