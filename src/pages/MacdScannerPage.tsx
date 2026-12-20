@@ -464,7 +464,7 @@ export function MacdScannerPage({
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
                         <div className="text-slate-100">₹{row.spotPrice != null && row.spotPrice > 0 ? row.spotPrice.toFixed(2) : '—'}</div>
-                        <div className={`text-[11px] ${row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        <div className={`text-[11px] ${row.changePct == null ? 'text-slate-500' : row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                           {row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}
                         </div>
                       </td>
