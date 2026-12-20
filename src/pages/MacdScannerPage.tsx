@@ -57,7 +57,7 @@ export function MacdScannerPage({
     const startedAt = performance.now();
 
     try {
-      const baseUrl = fastApiUrl.trim().replace(/\\/+$/, '');
+      const baseUrl = fastApiUrl.trim().replace(/\/+$/, '');
       const requestJson = async (url: string, init?: RequestInit) => {
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 20000);
