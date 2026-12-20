@@ -479,7 +479,7 @@ export function MacdScannerPage({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[1600px] table-fixed text-left text-xs">
             <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]">
               <tr>
                 <th className="py-2.5 px-4 font-medium">Symbol</th>
@@ -617,7 +617,7 @@ export function MacdScannerPage({
           <p className="text-[11px] text-amber-300 mt-1">Potential bearish-trend pullback/bounce candidates; not confirmed reversals.</p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[1600px] table-fixed text-left text-xs">
             <thead className="bg-[#090C12] text-slate-400 border-b border-[#1F2A3C]">
               <tr>
                 <th className="py-2.5 px-4 font-medium">Symbol</th>
