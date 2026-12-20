@@ -311,6 +311,10 @@ export interface MacdScannerResult {
   macdHist: number;
   stochK: number;
   stochD: number;
+  bbwp: number;
+  bbwpZone: 'Early Expansion' | 'Solid Expansion';
+  pvo: number;
+  pvoSignal?: number | null;
   stochDiff?: number;
   bbwp?: number;
   bbwpSignal?: number;
