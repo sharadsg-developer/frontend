@@ -56,72 +56,63 @@ export function MacdScannerPage({
     setResults([]);
     setLastElapsedSec(null);
     setProgress({ done: 0, total: NIFTY_FNO_220_SYMBOLS.length, failed: 0 });
-
     const startedAt = performance.now();
-    const collectedMap = new Map<string, MacdScannerResult>();
-    let totalFailed = 0;
 
     try {
-      for (let i = 0; i < NIFTY_FNO_220_SYMBOLS.length; i += BATCH_SIZE) {
-        if (cancelRef.current) break;
-        const chunk = NIFTY_FNO_220_SYMBOLS.slice(i, i + BATCH_SIZE);
-
+      const baseUrl = fastApiUrl.trim().replace(/\\/+$/, '');
+      const requestJson = async (url: string, init?: RequestInit) => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 20000);
         try {
-          const batchRes = await scanMacdStochasticsBatch(
-            fastApiUrl,
-            chunk,
-            dateConfig.tradingDate,
-            {
-              macdMin: 0,
-              macdSignalMin: 0,
-              stochMax: 100,
-              includeRelaxed: true,
-              maxRelaxed: 6,
-            }
-          );
-
-          totalFailed += batchRes.failed;
-          for (const item of batchRes.results) {
-            // Strictly enforce the two Uptrend criteria client-side as well:
-            // 1. Weekly MACD (12, 26, 9) > 0
-            // 2. Daily Stochastics (14, 3, 3) > 0
-            if (item.macd > 0 && item.stochK > 0) {
-              collectedMap.set(item.symbol, item);
-            }
+          const response = await fetch(url, { ...init, signal: controller.signal, cache: 'no-store' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(payload.detail || payload.message || `Scanner API returned HTTP ${response.status}`);
           }
-
-          const merged = Array.from(collectedMap.values()).sort((a, b) => {
-            const aStrong = a.macd > a.macdSignal && a.stochK > a.stochD ? 1 : 0;
-            const bStrong = b.macd > b.macdSignal && b.stochK > b.stochD ? 1 : 0;
-            if (bStrong !== aStrong) return bStrong - aStrong;
-            return b.macd - a.macd;
-          });
-          setResults(merged);
-        } catch (batchErr) {
-          const msg = batchErr instanceof Error ? batchErr.message : '';
-          if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
-            throw batchErr;
-          }
-          totalFailed += chunk.length;
+          return payload;
+        } finally {
+          window.clearTimeout(timer);
         }
+      };
 
+      // The FastAPI scanner is a background job: POST starts it, GET returns
+      // progress and accumulated matches. Do not send per-stock batches here.
+      await requestJson(`${baseUrl}/scanner/macd-stochastics/start`, { method: 'POST' });
+
+      while (!cancelRef.current) {
+        const state = await requestJson(`${baseUrl}/scanner/macd-stochastics`, { method: 'GET' });
+        const rows = Array.isArray(state.results) ? state.results : [];
+        const mapped: MacdScannerResult[] = rows.map((row: any) => ({
+          symbol: String(row.symbol),
+          spotPrice: Number(row.spotPrice ?? 0),
+          changePct: Number(row.changePct ?? 0),
+          macd: Number(row.weeklyMacd ?? 0),
+          macdSignal: Number(row.weeklyMacdSignal ?? 0),
+          macdHist: Number((row.weeklyMacd ?? 0) - (row.weeklyMacdSignal ?? 0)),
+          stochK: Number(row.dailyStochK ?? 0),
+          stochD: Number(row.dailyStochD ?? 0),
+          matchType: 'strict',
+          relaxedConditions: [],
+          passedCount: 2,
+          totalConditions: 2,
+          score: 2,
+        }));
+        setResults(mapped);
         setProgress({
-          done: Math.min(i + chunk.length, NIFTY_FNO_220_SYMBOLS.length),
-          total: NIFTY_FNO_220_SYMBOLS.length,
-          failed: totalFailed,
+          done: Number(state.scanned ?? 0),
+          total: Number(state.total ?? NIFTY_FNO_220_SYMBOLS.length),
+          failed: Number(state.failed ?? 0),
         });
 
-        if (i + BATCH_SIZE < NIFTY_FNO_220_SYMBOLS.length && !cancelRef.current) {
-          await new Promise((resolve) => window.setTimeout(resolve, 120));
+        if (state.status === 'failed') {
+          throw new Error(state.message || 'The backend scanner failed. Check the FastAPI terminal for details.');
         }
+        if (state.status === 'completed') break;
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
       }
       setLastElapsedSec(Math.round(((performance.now() - startedAt) / 1000) * 10) / 10);
     } catch (err) {
-      setScanError(
-        err instanceof Error
-          ? err.message
-          : 'Scanner request failed. Ensure FastAPI backend is running.'
-      );
+      setScanError(err instanceof Error ? err.message : 'Scanner request failed. Check FastAPI connectivity.');
     } finally {
       setScanning(false);
     }
