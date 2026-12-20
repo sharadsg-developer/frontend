@@ -82,8 +82,8 @@ export function MacdScannerPage({
         const rows = Array.isArray(state.results) ? state.results : [];
         const mapped: MacdScannerResult[] = rows.map((row: any) => ({
           symbol: String(row.symbol),
-          spotPrice: Number(row.spotPrice ?? 0),
-          changePct: Number(row.changePct ?? 0),
+          spotPrice: row.spotPrice == null ? null : Number(row.spotPrice),
+          changePct: row.changePct == null ? null : Number(row.changePct),
           macd: Number(row.weeklyMacd ?? 0),
           macdSignal: Number(row.weeklyMacdSignal ?? 0),
           macdHist: Number((row.weeklyMacd ?? 0) - (row.weeklyMacdSignal ?? 0)),
@@ -214,7 +214,7 @@ export function MacdScannerPage({
             MACD &amp; Stochastics Scanner
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Scans the FYERS NSE F&amp;O universe · Weekly MACD (12, 26, 9) &gt; 0 &amp; Daily Stochastics (14, 3, 3) &gt; 0
+            Scans the FYERS NSE F&amp;O universe · Weekly MACD (12, 26, 9) &gt; 0 on the last completed week &amp; Daily Stochastics (14, 3, 3) %K and %D &gt; 0
           </p>
         </div>
 
@@ -263,7 +263,7 @@ export function MacdScannerPage({
                 2. Daily Stochastics (14, 3, 3) — Positive
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                Stochastics %K line must be positive (&gt; 0) on the daily time frame.
+                Both %K and %D lines must be positive (&gt; 0) on the daily time frame.
               </div>
             </div>
           </div>
@@ -444,7 +444,7 @@ export function MacdScannerPage({
                       ? 'Evaluating live Fyers weekly & daily candles… Uptrend stocks will appear here live.'
                       : progress.total === 0
                       ? 'Click "Scan Nifty 220 F&O" above to scan all 220 F&O stocks and display Uptrend stocks.'
-                      : 'No stocks matched positive Weekly MACD and positive Daily Stochastics.'}
+                      : 'No stocks matched positive MACD on the last completed week and positive daily %K / %D.'}
                   </td>
                 </tr>
               ) : (
@@ -463,10 +463,9 @@ export function MacdScannerPage({
                         </button>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="text-slate-100">₹{row.spotPrice > 0 ? row.spotPrice.toFixed(2) : '—'}</div>
+                        <div className="text-slate-100">₹{row.spotPrice != null && row.spotPrice > 0 ? row.spotPrice.toFixed(2) : '—'}</div>
                         <div className={`text-[11px] ${row.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {row.changePct >= 0 ? '+' : ''}
-                          {row.changePct.toFixed(2)}%
+                          {row.changePct == null ? '—' : `${row.changePct >= 0 ? '+' : ''}${row.changePct.toFixed(2)}%`}
                         </div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
