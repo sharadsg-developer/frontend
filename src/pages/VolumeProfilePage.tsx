@@ -3,7 +3,7 @@ import { Activity, Download, Play, RefreshCw, TrendingDown, TrendingUp } from 'l
 
 type Profile = { poc: number | null; vah: number | null; val: number | null };
 type VolumeProfileRow = {
-  symbol: string; signal: string; trend?: string; qualification?: string; reasoning?: string; relaxedConditions?: string[]; price: number | null; hourDelta: number | null;
+  symbol: string; signal: string; price: number | null; hourDelta: number | null;
   previousDay: Profile; previousWeek: Profile; previousMonth: Profile;
   breaksThrough: string; sessionVwap: number | null; supertrend: string;
   ema20?: number | null; ema50?: number | null; timeframe?: string;
@@ -22,7 +22,7 @@ const numberText = (value: number | null | undefined) =>
     : Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeProfileRow[]; direction: 'up' | 'down' }) {
-  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA 20 / 50', 'Timeframe', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %', ...(direction === 'down' ? ['Reasoning'] : [])];
+  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA 20 / 50', 'Timeframe', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
   const profileText = (p?: Profile) => p ? [p.poc, p.vah, p.val].map(numberText).join(' / ') : '—';
   return (
     <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
@@ -48,9 +48,8 @@ function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeP
               <td className="px-3 py-3 font-mono">{numberText(r.ema20)} / {numberText(r.ema50)}</td><td className="px-3 py-3">{r.timeframe || '—'}</td>
               <td className="px-3 py-3 font-mono">{r.volumeDelta1hPct == null ? '—' : `${r.volumeDelta1hPct > 0 ? '+' : ''}${r.volumeDelta1hPct.toFixed(2)}%`}</td>
               <td className="px-3 py-3 font-mono">{numberText(r.atr5)} / {numberText(r.atr20)}</td><td className="px-3 py-3">{numberText(r.bbwp)} · {r.bbwpStatus || '—'}</td><td className="px-3 py-3 font-mono">{numberText(r.pvoPct)}</td>
-              {direction === 'down' && <td className="px-3 py-3 min-w-[360px] max-w-[560px] whitespace-normal leading-relaxed"><span className={r.qualification === 'relaxed' ? 'text-amber-300 font-semibold' : 'text-emerald-300 font-semibold'}>{r.qualification === 'relaxed' ? 'RELAXED · ' : 'STRICT · '}</span><span className="text-slate-300">{r.reasoning || 'No reasoning supplied.'}</span></td>}
             </tr>)}
-            {!rows.length && <tr><td colSpan={headers.length} className="px-4 py-9 text-center text-slate-500">No matching stocks reported yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={17} className="px-4 py-9 text-center text-slate-500">No matching stocks reported yet.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -106,8 +105,8 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
   const exportCsv = () => {
     const rows = [...(data?.uptrend ?? []), ...(data?.downtrend ?? [])];
     if (!rows.length) return;
-    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA20','EMA50','Timeframe','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %','Qualification','Reasoning'];
-    const values = rows.map(r => [r.trend === 'DOWNTREND' || r.signal === 'SELL' ? 'Downtrend' : 'Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct,r.qualification,r.reasoning]);
+    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA20','EMA50','Timeframe','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
+    const values = rows.map(r => [r.signal?.toLowerCase().includes('down') ? 'Downtrend' : 'Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]);
     const csv = [headers.join(','), ...values.map(row => row.map(v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'volume_profile_scanner.csv'; anchor.click(); URL.revokeObjectURL(url);
