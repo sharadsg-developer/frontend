@@ -491,8 +491,8 @@ export function MacdScannerPage({
                 <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
-                <th className="py-2.5 px-3 font-medium text-right">Price &gt; VWAP?</th>
-                <th className="py-2.5 px-3 font-medium text-right">EMA20 &gt; EMA50?</th>
+                <th className="py-2.5 px-3 font-medium text-right">Price vs VWAP?</th>
+                <th className="py-2.5 px-3 font-medium text-right">EMA20 vs EMA50?</th>
                 <th className="py-2.5 px-3 font-medium text-right">
                   <button type="button" onClick={() => handleSort('macd')} className="inline-flex items-center gap-1 hover:text-slate-200">
                     Weekly MACD <ArrowUpDown className="w-3 h-3" />
@@ -567,9 +567,8 @@ export function MacdScannerPage({
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300 whitespace-nowrap">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice > row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice > row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice > row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice > row.sessionVwap ? 'YES (above)' : 'NO'}</span> : '—'}</td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 > row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 > row.ema50 ? 'YES (bullish)' : 'NO'}</span> : '—'}</td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-emerald-400 whitespace-nowrap">
                         +{row.macd.toFixed(2)}
                       </td>
@@ -626,8 +625,8 @@ export function MacdScannerPage({
                 <th className="py-2.5 px-3 font-medium text-right">Session VWAP</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 20</th>
                 <th className="py-2.5 px-3 font-medium text-right">Daily EMA 50</th>
-                <th className="py-2.5 px-3 font-medium text-right">Price &lt; VWAP?</th>
-                <th className="py-2.5 px-3 font-medium text-right">EMA20 &lt; EMA50?</th>
+                <th className="py-2.5 px-3 font-medium text-right">Price vs VWAP?</th>
+                <th className="py-2.5 px-3 font-medium text-right">EMA20 vs EMA50?</th>
                 <th className="py-2.5 px-3 font-medium text-right">Weekly MACD</th>
                 <th className="py-2.5 px-3 font-medium text-right">MACD Signal</th>
                 <th className="py-2.5 px-3 font-medium text-right">Histogram</th>
@@ -649,8 +648,8 @@ export function MacdScannerPage({
                   <td className="py-3 px-3 text-right font-mono tabular-nums text-sky-300 whitespace-nowrap">{row.sessionVwap != null ? row.sessionVwap.toFixed(2) : '—'}</td>
                   <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema20 != null ? row.ema20.toFixed(2) : '—'}</td>
                   <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-200 whitespace-nowrap">{row.ema50 != null ? row.ema50.toFixed(2) : '—'}</td>
-                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice < row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice < row.sessionVwap ? 'YES' : 'NO'}</span> : '—'}</td>
-                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 < row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 < row.ema50 ? 'YES' : 'NO'}</span> : '—'}</td>
+                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.spotPrice != null && row.sessionVwap != null ? <span className={row.spotPrice < row.sessionVwap ? 'text-emerald-400' : 'text-red-400'}>{row.spotPrice < row.sessionVwap ? 'YES (below)' : 'NO'}</span> : '—'}</td>
+                  <td className="py-3 px-3 text-right whitespace-nowrap">{row.ema20 != null && row.ema50 != null ? <span className={row.ema20 < row.ema50 ? 'text-emerald-400' : 'text-red-400'}>{row.ema20 < row.ema50 ? 'YES (bearish)' : 'NO'}</span> : '—'}</td>
                   <td className="py-3 px-3 text-right font-mono tabular-nums text-red-400 whitespace-nowrap">{row.macd.toFixed(2)}</td>
                   <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-300 whitespace-nowrap">{row.macdSignal.toFixed(2)}</td>
                   <td className={`py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap ${row.macdHist >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{row.macdHist >= 0 ? '+' : ''}{row.macdHist.toFixed(2)}</td>
