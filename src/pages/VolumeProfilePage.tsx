@@ -25,7 +25,7 @@ function candleWindowText(row: VolumeProfileRow): string {
   const timeframe = (row.timeframe ?? '').toLowerCase();
   if (timeframe === 'daily' || timeframe === '1d') return 'Last Trading Day';
   if (timeframe.includes('30')) {
-    const match = row.volumeComparisonTime?.match(/^(\\d{1,2}):(\\d{2})$/);
+    const match = row.volumeComparisonTime?.match(/^(\d{1,2}):(\d{2})$/);
     if (!match) return 'Latest 30-minute candle';
     const start = Number(match[1]) * 60 + Number(match[2]);
     const formatTime = (total: number) => {
