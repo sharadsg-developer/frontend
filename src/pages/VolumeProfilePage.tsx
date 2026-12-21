@@ -72,7 +72,7 @@ function candleWindowText(row: VolumeProfileRow): string {
   return row.timeframe || '—';
 }
 function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeProfileRow[]; direction: 'up' | 'down' }) {
-  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA 20 / 50', 'Timeframe', 'Candle Window', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
+  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA Fast / Slow', 'Timeframe', 'Candle Window', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
   const profileText = (p?: Profile) => p ? [p.poc, p.vah, p.val].map(numberText).join(' / ') : '—';
   return (
     <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
@@ -156,7 +156,7 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
   const exportCsv = () => {
     const rows = [...(data?.uptrend ?? []), ...(data?.downtrend ?? [])];
     if (!rows.length) return;
-    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA20','EMA50','Timeframe','Candle Window','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
+    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA Fast','EMA Slow','Timeframe','Candle Window','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
     // Direction comes from the backend's separate result arrays, never from BUY/SELL signal text.
     const values = [
       ...(data?.uptrend ?? []).map(r => ['Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
