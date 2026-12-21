@@ -5,6 +5,10 @@ type Profile = { poc: number | null; vah: number | null; val: number | null };
 type VolumeProfileRow = {
   symbol: string; signal: string; price: number | null; hourDelta: number | null;
   previousDay: Profile; previousWeek: Profile; previousMonth: Profile;
+  referenceSessionDate?: string | null; previousDayProfileDate?: string | null;
+  previousWeekProfileStartDate?: string | null; previousWeekProfileEndDate?: string | null;
+  previousMonthProfileStartDate?: string | null; previousMonthProfileEndDate?: string | null;
+  priceSource?: string;
   breaksThrough: string; sessionVwap: number | null; supertrend: string;
   ema20?: number | null; ema50?: number | null; timeframe?: string;
   volumeDelta1hPct: number | null; volumeComparisonTime?: string | null; atr5: number | null; atr20: number | null;
@@ -72,7 +76,7 @@ function candleWindowText(row: VolumeProfileRow): string {
   return row.timeframe || '—';
 }
 function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeProfileRow[]; direction: 'up' | 'down' }) {
-  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA Fast / Slow', 'Timeframe', 'Candle Window', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
+  const headers = ['#', 'Stock', 'Price', '1h Δ', 'Signal', 'Prev Day POC / VAH / VAL', 'Prev Week POC / VAH / VAL', 'Prev Month POC / VAH / VAL', 'Reference Session', 'Prev Day Profile Date', 'Prev Week Profile Dates', 'Prev Month Profile Dates', 'VAH / VAL crossed', 'VWAP', 'Supertrend', 'EMA Fast / Slow', 'Timeframe', 'Candle Window', 'Volume Δ 1h', 'ATR 5 / 20', 'BBWP', 'PVO %'];
   const profileText = (p?: Profile) => p ? [p.poc, p.vah, p.val].map(numberText).join(' / ') : '—';
   return (
     <section className="bg-[#10151F] border border-[#1F2A3C] rounded-lg overflow-hidden">
@@ -94,6 +98,7 @@ function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeP
               <td className={`px-3 py-3 font-mono ${r.hourDelta == null ? 'text-slate-400' : r.hourDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{numberText(r.hourDelta)}</td>
               <td className={`px-3 py-3 font-semibold ${direction === 'up' ? 'text-emerald-300' : 'text-rose-300'}`}>{r.signal}</td>
               <td className="px-3 py-3 font-mono">{profileText(r.previousDay)}</td><td className="px-3 py-3 font-mono">{profileText(r.previousWeek)}</td><td className="px-3 py-3 font-mono">{profileText(r.previousMonth)}</td>
+              <td className="px-3 py-3 whitespace-nowrap">{r.referenceSessionDate || '—'}</td><td className="px-3 py-3 whitespace-nowrap">{r.previousDayProfileDate || '—'}</td><td className="px-3 py-3 whitespace-nowrap">{r.previousWeekProfileStartDate && r.previousWeekProfileEndDate ? `${r.previousWeekProfileStartDate} – ${r.previousWeekProfileEndDate}` : '—'}</td><td className="px-3 py-3 whitespace-nowrap">{r.previousMonthProfileStartDate && r.previousMonthProfileEndDate ? `${r.previousMonthProfileStartDate} – ${r.previousMonthProfileEndDate}` : '—'}</td>
               <td className="px-3 py-3">{r.breaksThrough || '—'}</td><td className="px-3 py-3 font-mono">{numberText(r.sessionVwap)}</td><td className="px-3 py-3">{r.supertrend || '—'}</td>
               <td className="px-3 py-3 font-mono">{numberText(r.ema20)} / {numberText(r.ema50)}</td><td className="px-3 py-3">{r.timeframe || '—'}</td><td className="px-3 py-3 whitespace-nowrap">{candleWindowText(r)}</td>
               <td className="px-3 py-3 font-mono">{r.volumeDelta1hPct == null ? '—' : `${r.volumeDelta1hPct > 0 ? '+' : ''}${r.volumeDelta1hPct.toFixed(2)}%`}</td>
@@ -157,10 +162,10 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
   const exportCsv = () => {
     const rows = [...(data?.uptrend ?? []), ...(data?.downtrend ?? [])];
     if (!rows.length) return;
-    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA Fast','EMA Slow','Timeframe','Candle Window','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
+    const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Reference Session Date','Prev Day Profile Date','Prev Week Profile Start','Prev Week Profile End','Prev Month Profile Start','Prev Month Profile End','Price Source','Crossed','VWAP','Supertrend','EMA Fast','EMA Slow','Timeframe','Candle Window','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
     // Direction comes from the backend's separate result arrays, never from BUY/SELL signal text.
     const values = [
-      ...(data?.uptrend ?? []).map(r => ['Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
+      ...(data?.uptrend ?? []).map(r => ['Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.referenceSessionDate,r.previousDayProfileDate,r.previousWeekProfileStartDate,r.previousWeekProfileEndDate,r.previousMonthProfileStartDate,r.previousMonthProfileEndDate,r.priceSource,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
       ...(data?.downtrend ?? []).map(r => ['Downtrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
     ];
     const csv = [headers.join(','), ...values.map(row => row.map(v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
@@ -168,7 +173,14 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'volume_profile_scanner.csv'; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  const toggleFilter = (direction: 'uptrend' | 'downtrend', key: string, checked: boolean) => setFilters(current => ({ ...current, [direction]: { ...current[direction], [key]: checked } }));
+  const toggleFilter = (direction: 'uptrend' | 'downtrend', key: string, checked: boolean) => setFilters(current => {
+    const next = { ...current[direction], [key]: checked };
+    if (checked && key === 'all_three_vahs') next.value_area_range_expansion = false;
+    if (checked && key === 'value_area_range_expansion') next.all_three_vahs = false;
+    if (checked && key === 'all_three_vals') next.value_area_range_expansion = false;
+    if (checked && key === 'value_area_range_expansion') next.all_three_vals = false;
+    return { ...current, [direction]: next };
+  });
   const selectedCount = Object.values(filters.uptrend).filter(Boolean).length + Object.values(filters.downtrend).filter(Boolean).length;
   const progress = data?.total ? Math.min(100, Math.round((data.scanned / data.total) * 100)) : 0;
   return (
