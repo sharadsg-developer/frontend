@@ -124,7 +124,11 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
     const rows = [...(data?.uptrend ?? []), ...(data?.downtrend ?? [])];
     if (!rows.length) return;
     const headers = ['Direction','Symbol','Price','1h Delta','Signal','Prev Day POC','Prev Day VAH','Prev Day VAL','Prev Week POC','Prev Week VAH','Prev Week VAL','Prev Month POC','Prev Month VAH','Prev Month VAL','Crossed','VWAP','Supertrend','EMA20','EMA50','Timeframe','Candle Window','Volume Delta 1h %','ATR5','ATR20','BBWP','BBWP Status','PVO %'];
-    const values = rows.map(r => [r.signal?.toLowerCase().includes('down') ? 'Downtrend' : 'Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]);
+    // Direction comes from the backend's separate result arrays, never from BUY/SELL signal text.
+    const values = [
+      ...(data?.uptrend ?? []).map(r => ['Uptrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
+      ...(data?.downtrend ?? []).map(r => ['Downtrend',r.symbol,r.price,r.hourDelta,r.signal,r.previousDay?.poc,r.previousDay?.vah,r.previousDay?.val,r.previousWeek?.poc,r.previousWeek?.vah,r.previousWeek?.val,r.previousMonth?.poc,r.previousMonth?.vah,r.previousMonth?.val,r.breaksThrough,r.sessionVwap,r.supertrend,r.ema20,r.ema50,r.timeframe,candleWindowText(r),r.volumeDelta1hPct,r.atr5,r.atr20,r.bbwp,r.bbwpStatus,r.pvoPct]),
+    ];
     const csv = [headers.join(','), ...values.map(row => row.map(v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'volume_profile_scanner.csv'; anchor.click(); URL.revokeObjectURL(url);
