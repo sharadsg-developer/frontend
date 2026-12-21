@@ -104,7 +104,7 @@ function ProfileTable({ title, rows, direction }: { title: string; rows: VolumeP
               <td className="px-3 py-3 font-mono">{r.volumeDelta1hPct == null ? '—' : `${r.volumeDelta1hPct > 0 ? '+' : ''}${r.volumeDelta1hPct.toFixed(2)}%`}</td>
               <td className="px-3 py-3 font-mono">{numberText(r.atr5)} / {numberText(r.atr20)}</td><td className="px-3 py-3">{numberText(r.bbwp)} · {r.bbwpStatus || '—'}</td><td className="px-3 py-3 font-mono">{numberText(r.pvoPct)}</td>
             </tr>)}
-            {!rows.length && <tr><td colSpan={18} className="px-4 py-9 text-center text-slate-500">No matching stocks reported yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={22} className="px-4 py-9 text-center text-slate-500">No matching stocks reported yet.</td></tr>}
           </tbody>
         </table>
       </div>
