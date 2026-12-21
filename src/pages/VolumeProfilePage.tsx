@@ -123,6 +123,7 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Scanner status failed (${response.status})`);
       setData(payload as ScannerState);
+      if (payload.activeFilters) setFilters({ uptrend: { ...emptyFilters().uptrend, ...(payload.activeFilters.uptrend ?? {}) }, downtrend: { ...emptyFilters().downtrend, ...(payload.activeFilters.downtrend ?? {}) } });
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to read Volume Profile scanner status.');
