@@ -10,11 +10,43 @@ type VolumeProfileRow = {
   volumeDelta1hPct: number | null; volumeComparisonTime?: string | null; atr5: number | null; atr20: number | null;
   bbwp: number | null; bbwpStatus: string; pvoPct: number | null;
 };
+type FilterMap = Record<string, boolean>;
+type FilterConfig = { uptrend: FilterMap; downtrend: FilterMap };
 type ScannerState = {
   timeframe?: string; status: string; progressPct: number; scanned: number; total: number;
   matched: number; failed: number; uptrend: VolumeProfileRow[]; downtrend: VolumeProfileRow[];
-  errors: { symbol: string; message: string }[]; message: string; profileMethod?: string;
+  errors: { symbol: string; message: string }[]; message: string; profileMethod?: string; activeFilters?: FilterConfig;
 };
+
+
+const UP_FILTERS = [
+  ['previous_day_vah', 'Previous Day VAH — price crosses above'],
+  ['all_three_vahs', 'All Three VAHs — crosses above Day, Week & Month'],
+  ['atr_expansion', 'ATR Expansion — ATR(5) > ATR(20), positive slope'],
+  ['candle_range_expansion', 'Candle Range Expansion — latest completed H–L > preceding H–L'],
+  ['value_area_range_expansion', 'Value Area Expansion — breaks above Previous Day VAH into wider Monthly VA'],
+  ['rsi_momentum', 'RSI Momentum — 30m RSI(14) change > +0.5%'],
+  ['supertrend', 'Supertrend(14,3) — GREEN'],
+  ['volume', 'Volume — last 30m candle > same-time 20-session average (daily: full-day)'],
+  ['session_vwap', 'Session VWAP — price above VWAP'],
+  ['ema_trend', 'EMA Trend — 30m EMA(9)>EMA(21); daily EMA(20)>EMA(50)'],
+] as const;
+const DOWN_FILTERS = [
+  ['previous_day_val', 'Previous Day VAL — price crosses below'],
+  ['all_three_vals', 'All Three VALs — crosses below Day, Week & Month'],
+  ['atr_expansion', 'ATR Expansion — ATR(5) > ATR(20), positive slope'],
+  ['candle_range_expansion', 'Candle Range Expansion — latest completed H–L > preceding H–L'],
+  ['value_area_range_expansion', 'Value Area Expansion — breaks below Previous Day VAL into wider Monthly VA'],
+  ['rsi_momentum', 'RSI Momentum — 30m RSI(14) change > −0.5%'],
+  ['supertrend', 'Supertrend(14,3) — RED'],
+  ['volume', 'Volume — last 30m candle > same-time 20-session average (daily: full-day)'],
+  ['session_vwap', 'Session VWAP — price below VWAP'],
+  ['ema_trend', 'EMA Trend — 30m EMA(9)<EMA(21); daily EMA(20)<EMA(50)'],
+] as const;
+const emptyFilters = (): FilterConfig => ({
+  uptrend: Object.fromEntries(UP_FILTERS.map(([key]) => [key, false])),
+  downtrend: Object.fromEntries(DOWN_FILTERS.map(([key]) => [key, false])),
+});
 
 const numberText = (value: number | null | undefined) =>
   value == null || !Number.isFinite(Number(value))
@@ -79,6 +111,7 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
   const [data, setData] = useState<ScannerState | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [filters, setFilters] = useState<FilterConfig>(emptyFilters);
   const requestLock = useRef(false);
   const base = fastApiUrl.trim().replace(/\/+$/, '');
 
@@ -102,7 +135,7 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
   const start = async () => {
     setBusy(true);
     try {
-      const response = await fetch(`${base}/scanner/volume-profile/start`, { method: 'POST' });
+      const response = await fetch(`${base}/scanner/volume-profile/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(filters) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail || `Scanner start failed (${response.status})`);
       await refresh();
@@ -134,6 +167,8 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'volume_profile_scanner.csv'; anchor.click(); URL.revokeObjectURL(url);
   };
 
+  const toggleFilter = (direction: 'uptrend' | 'downtrend', key: string, checked: boolean) => setFilters(current => ({ ...current, [direction]: { ...current[direction], [key]: checked } }));
+  const selectedCount = Object.values(filters.uptrend).filter(Boolean).length + Object.values(filters.downtrend).filter(Boolean).length;
   const progress = data?.total ? Math.min(100, Math.round((data.scanned / data.total) * 100)) : 0;
   return (
     <div className="space-y-5">
@@ -141,16 +176,39 @@ export function VolumeProfilePage({ fastApiUrl }: { fastApiUrl: string }) {
         <div><div className="flex items-center gap-2 text-xs uppercase tracking-wide text-blue-300"><Activity className="w-4 h-4" /> FYERS · Nifty 500 · {data?.timeframe ?? 'Auto timeframe'}</div><h1 className="text-xl font-semibold text-slate-100 mt-2">Volume Profile Scanner</h1><p className="text-xs text-slate-400 mt-1">Previous-day, previous-week and previous-month volume profile levels · ATR expansion · EMA 20/50 · Supertrend confirmation.</p></div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center gap-2 px-3 py-2 text-xs text-slate-200 bg-[#141B27] border border-[#1F2A3C] rounded-md disabled:opacity-50"><RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />Refresh</button>
-          <button type="button" onClick={() => void start()} disabled={busy || data?.status === 'running'} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 disabled:opacity-50"><Play className="w-3.5 h-3.5" />{data?.status === 'running' ? 'Scanning…' : 'Run Scanner'}</button>
+          <button type="button" onClick={() => void start()} disabled={busy || data?.status === 'running' || selectedCount === 0} className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 disabled:opacity-50"><Play className="w-3.5 h-3.5" />{data?.status === 'running' ? 'Scanning…' : 'Run Scanner'}</button>
           <button type="button" onClick={exportCsv} disabled={!data?.matched} className="inline-flex items-center gap-2 px-3 py-2 text-xs text-slate-200 bg-[#141B27] border border-[#1F2A3C] rounded-md disabled:opacity-40"><Download className="w-3.5 h-3.5" />Export CSV</button>
         </div>
       </div>
       {error && <div className="rounded-md border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-300">{error}</div>}
+
+      <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+          <h2 className="text-sm font-semibold text-emerald-300 mb-3">Uptrend filters</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-3">
+            {UP_FILTERS.map(([key, label]) => <label key={key} className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={!!filters.uptrend[key]} disabled={data?.status === 'running'} onChange={e => toggleFilter('uptrend', key, e.target.checked)} />
+              <span>{label}</span>
+            </label>)}
+          </div>
+        </div>
+        <div className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4">
+          <h2 className="text-sm font-semibold text-rose-300 mb-3">Downtrend filters</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-3">
+            {DOWN_FILTERS.map(([key, label]) => <label key={key} className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 accent-rose-500" checked={!!filters.downtrend[key]} disabled={data?.status === 'running'} onChange={e => toggleFilter('downtrend', key, e.target.checked)} />
+              <span>{label}</span>
+            </label>)}
+          </div>
+        </div>
+      </section>
+      <p className="text-[11px] text-slate-400">{selectedCount} selected condition(s). Selected conditions within each direction are combined with AND. A direction with no selected conditions produces no candidates. Unchecked conditions are not applied.</p>
+
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {([['Scanned', `${data?.scanned ?? 0} / ${data?.total ?? 500}`], ['Matches', String(data?.matched ?? 0)], ['Data errors', String(data?.failed ?? 0)], ['Progress', `${progress}%`]] as const).map(([label, value]) => <div key={label} className="bg-[#10151F] border border-[#1F2A3C] rounded-lg p-4"><div className="text-[11px] text-slate-500">{label}</div><div className="mt-1 text-xl font-semibold font-mono text-slate-100">{value}</div></div>)}
       </section>
       <div className="h-1.5 rounded-full bg-[#1A2233] overflow-hidden"><div className="h-full bg-blue-500 transition-all" style={{ width: `${progress}%` }} /></div>
-      <p className="text-xs text-slate-400">{data?.message ?? 'Waiting for FastAPI scanner status…'}</p>
+      <p className="text-xs text-slate-400">{data?.message ?? 'Select conditions and run the scanner.'}</p>
       <p className="text-[11px] text-amber-300">Live market uses 30-minute candles; off-market uses daily candles. Volume-at-price is estimated from OHLCV candle ranges, not tick-level trade data.</p>
       <ProfileTable title="Uptrend · BUY candidates" rows={data?.uptrend ?? []} direction="up" />
       <ProfileTable title="Downtrend · SELL candidates" rows={data?.downtrend ?? []} direction="down" />
