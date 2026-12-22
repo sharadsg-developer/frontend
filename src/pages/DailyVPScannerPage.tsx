@@ -1,0 +1,22 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Play, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+
+type Row = { symbol:string; price:number; previousWeek:{poc:number|null;vah:number|null;val:number|null}; previousMonth:{poc:number|null;vah:number|null;val:number|null}; hitAt:string; pattern:string; level?:string };
+type State = { status:string; progress:number; scanned:number; total:number; matched:number; failed:number; valSupport:Row[]; vahResistance:Row[]; message:string; autoEnabled?:boolean };
+const blank:State={status:'idle',progress:0,scanned:0,total:0,matched:0,failed:0,valSupport:[],vahResistance:[],message:'Run the scanner to fetch FYERS data.'};
+const fmt=(v:number|null|undefined)=>v==null?'—':Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const profile=(p:Row['previousWeek'])=>`POC ${fmt(p?.poc)} / VAH ${fmt(p?.vah)} / VAL ${fmt(p?.val)}`;
+function Results({title,rows,kind}:{title:string;rows:Row[];kind:'support'|'resistance'}) {
+ return <section className="rounded-xl border border-[#263247] bg-[#101722] overflow-hidden">
+  <div className="px-4 py-3 border-b border-[#263247] flex items-center gap-2">{kind==='support'?<TrendingUp className="w-4 h-4 text-emerald-400"/>:<TrendingDown className="w-4 h-4 text-rose-400"/>}<h2 className="font-semibold text-sm">{title}</h2><span className="ml-auto text-xs text-slate-400">{rows.length} stocks</span></div>
+  <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-xs text-left"><thead className="bg-[#090e16] text-slate-400"><tr>{['Stock Name','Underlying Price','Previous Week POC / VAH / VAL','Previous Month POC / VAH / VAL','Time & Date When Hit','Pattern Recognized at the Rejection Level'].map(h=><th key={h} className="px-3 py-3 font-medium whitespace-nowrap">{h}</th>)}</tr></thead><tbody className="divide-y divide-[#263247]/70">{rows.map((r,i)=><tr key={r.symbol+'-'+r.hitAt+'-'+i} className="hover:bg-[#172130]"><td className="px-3 py-3 font-semibold">{r.symbol}</td><td className="px-3 py-3 font-mono">{fmt(r.price)}</td><td className="px-3 py-3 font-mono">{profile(r.previousWeek)}</td><td className="px-3 py-3 font-mono">{profile(r.previousMonth)}</td><td className="px-3 py-3 whitespace-nowrap">{new Date(r.hitAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</td><td className="px-3 py-3">{r.pattern}</td></tr>)}{rows.length===0&&<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">No confirmed rejection patterns in this scan.</td></tr>}</tbody></table></div>
+ </section>;
+}
+export function DailyVPScannerPage({fastApiUrl}:{fastApiUrl:string}) {
+ const [state,setState]=useState<State>(blank); const [busy,setBusy]=useState(false); const base=fastApiUrl.replace(/\/+$/,'');
+ const load=useCallback(async()=>{const r=await fetch(base+'/scanner/daily-vp');if(!r.ok)throw new Error('Unable to read Daily VP Scanner state');setState(await r.json());},[base]);
+ useEffect(()=>{load().catch(e=>setState(s=>({...s,message:e.message,status:'failed'})));},[load]);
+ useEffect(()=>{if(state.status!=='running')return;const t=window.setInterval(()=>load().catch(()=>{}),2500);return()=>window.clearInterval(t);},[state.status,load]);
+ const run=async()=>{setBusy(true);try{const r=await fetch(base+'/scanner/daily-vp/run',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Scan failed');setState(d);}catch(e){setState(s=>({...s,status:'failed',message:e instanceof Error?e.message:'Scan failed'}));}finally{setBusy(false);}};
+ return <div className="space-y-5"><div><h1 className="text-xl font-semibold">Daily VP Scanner</h1><p className="mt-1 text-sm text-slate-400">Offline-market analysis · Daily candles only · Last completed session close · Report stays fixed until manually run again.</p></div><div className="rounded-xl border border-[#263247] bg-[#101722] p-4 flex flex-wrap items-center gap-3"><button onClick={run} disabled={busy||state.status==='running'} className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium disabled:opacity-50"><Play className="w-4 h-4"/>Run Daily Scanner</button><span className="text-xs text-slate-400">{state.message}</span><span className="ml-auto text-xs text-slate-400">{state.scanned}/{state.total||'—'} · {state.progress}%</span></div><Results title="VAL Support" rows={state.valSupport||[]} kind="support"/><Results title="VAH Resistance" rows={state.vahResistance||[]} kind="resistance"/></div>;
+}
