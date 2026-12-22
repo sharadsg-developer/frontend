@@ -15,6 +15,8 @@ const NAV_ITEMS: { id: PageId; label: string }[] = [
   { id: 'iron-condor', label: 'Iron Condor' },
   { id: 'macd-scanner', label: 'MACD Scanner' },
   { id: 'volume-profile', label: 'Volume Profile Scanner' },
+  { id: 'daily-vp', label: 'Daily VP Scanner' },
+  { id: 'intraday-vp', label: 'Intraday VP Scanner' },
   { id: 'bull-put', label: 'Bull Put Spread' },
   { id: 'bear-call', label: 'Bear Call Spread' },
 ];
