@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Play, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react';
+import { Play, TrendingDown, TrendingUp } from 'lucide-react';
 
 type Row = { symbol:string; price:number; previousWeek:{poc:number|null;vah:number|null;val:number|null}; previousMonth:{poc:number|null;vah:number|null;val:number|null}; hitAt:string; pattern:string; level?:string };
 type State = { status:string; progress:number; scanned:number; total:number; matched:number; failed:number; valSupport:Row[]; vahResistance:Row[]; message:string; autoEnabled?:boolean };
